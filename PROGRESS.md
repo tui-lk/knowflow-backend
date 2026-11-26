@@ -1,7 +1,7 @@
-# 学习进度交接（PROGRESS）
+﻿# 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-11-26 23:10
+> 最后更新：2026-11-27 01:01
 
 ## 一、目标与计划
 
@@ -22,7 +22,7 @@
 
 历史问题（已解决，备查）：2026-11-24 VS Code 安装目录被失败的更新破坏（残留 `7e7950df89`、`6928394f91`），已删干净重装。
 
-## 三、已完成（截至 2026-11-26 23:10）
+## 三、已完成（截至 2026-11-27 01:05）
 
 - **D1 的一部分**：环境 ✅、基础语法自测（第一册 8 条自检，答对 6 条，第 6、7 条已纠正）
 - **第二册全部学完**：函数、文件读写、异常、模块 import
@@ -30,15 +30,24 @@
 - **Git 仓库已初始化**：`.gitignore`（忽略 `__pycache__/`、`*.pyc`、`.env`、`.vscode/`、`fruits.txt`）+ 第一个 commit
 - **D2 验收作品完成**：`E:\python学习\textstat.py` —— 命令行文本统计工具，7 个函数（`read_text` / `count_lines` / `count_words` / `count_chars` / `word_counts` / `top_words` / `main`），5 种情况全部验证：不给参数/正常文件/文件不存在/空文件/中文文件
 - **第三册第 1、2 章已学并动手**：`sys.argv`（参数检查 + `sys.exit(1)`）、`lambda` + `sorted(key=)`（top3）
-- 已掌握并亲手写过的：`def` / 参数（含 `*args`）/ `return` vs `print` / 默认参数坑 / `with open` / `encoding="utf-8"` / `"w"` vs `"a"` / `try-except` / `import` / `if __name__ == "__main__"` / `enumerate` / 列表推导式 / 字典计数套路 / **生成器表达式 vs 列表推导式（惰性 vs 立即）** / `readlines` + `strip` / `rstrip` / **`sys.argv` + 参数校验** / **`sorted(counts.items(), key=lambda x: x[1], reverse=True)`**
-- **今日复盘写在**：`E:\python学习\notes.txt` 末尾（4 个坑 + 4 条结论 + 1 条规矩，见该文件）
+- **第三册第 3 章（JSON）已学并动手**（2026-11-27 凌晨）：`dumps`/`loads`/`dump`/`load`、`ensure_ascii`、`indent` 都跑过；弄清「引号是语法不是数据」（`print(dict)` 显示单引号只是 repr 的约定）
+- **第三册练习 3 完成**：`contacts.py`（`save_contacts` / `load_contacts`），三个测试全过：往返、文件不存在返回 `[]`、二次保存覆盖
+- **第 4 章 `raise` 概念已理解（未动手）**：裸 `raise` 原样上抛（保留原始 traceback）、`raise X from e` 翻译错误（traceback 显示 direct cause）、`print` 留痕 ≠ 处理
+- 已掌握并亲手写过的：`def` / 参数（含 `*args`）/ `return` vs `print` / 默认参数坑 / `with open` / `encoding="utf-8"` / `"w"` vs `"a"` / `try-except` / `import` / `if __name__ == "__main__"` / `enumerate` / 列表推导式 / 字典计数套路 / **生成器表达式 vs 列表推导式（惰性 vs 立即）** / `readlines` + `strip` / `rstrip` / **`sys.argv` + 参数校验** / **`sorted(counts.items(), key=lambda x: x[1], reverse=True)`** / **`json.dump/load` + `ensure_ascii=False` + `indent=2`**
+- **复盘写在**：`E:\python学习\notes.txt`（D2 四节结论 + 5 个操作坑 + 15 条高频问题自答 + D2 交付清单）
 
-## 四、未完成（明天从这里开始：D3）
+## 四、未完成（从这里开始：D3，2026-11-27）
 
-1. **第三册第 3–5 章**：JSON（`dumps/loads/dump/load`、`ensure_ascii`）、异常进阶（`raise`、多类型 except、自定义异常）、路径与编码（`pathlib`、`__file__`、BOM）
-2. **第三册 5 道练习**：写在 `E:\python学习\day03_practice.py`（带参数加法器 / Top3 / JSON 通讯录 / 校验抛异常 / 安全读文件）
-3. **可选加分**：给 `textstat.py` 加 `--json` 开关，输出 JSON（把两天的内容串起来）
-4. **D3 验收**：实现文件读取、写入和异常处理
+1. **练习 4 `parse_score`**（`day03_practice.py` 已建好，还是空的）—— 需求已给齐，只差写：
+   - `int(raw)` 失败 → `raise ValueError(f"分数必须是整数，收到：{raw!r}") from e`
+   - 不在 0–100 → `raise ValueError(...)`，消息里带实际数值
+   - 通过 → `return score`
+   - 测 5 个值：`"88"` / `"abc"` / `"101"` / `"-5"` / `" 88 "`（带空格，看 `int()` 会不会拒）
+2. **第三册第 5 章**：路径与编码（`pathlib` 属性、`__file__`、BOM、`utf-8-sig`）
+3. **练习 5 `read_text_safe`**：不存在 / 是目录 / 空文件 → 三种不同异常（用自定义异常）
+4. **可选加分**：给 `textstat.py` 加 `--json` 开关（argv + JSON 串起来）
+5. **D3 验收**：实现文件读取、写入和异常处理
+6. 第 3 章自检 10 条 + 第 4、5 章自检，过一遍
 
 ## 五、笔记文件
 
@@ -47,10 +56,12 @@
 | `E:\python学习\01_基础语法.md` | 变量/类型、字符串、列表、字典、条件、循环 + 5 练习 + 8 条自检 | 已学完，待复习 |
 | `E:\python学习\02_函数与文件.md` | 函数、文件读写、异常、模块 + 5 练习 + 8 条自检 | 已学完，练习已做完 |
 | `E:\python学习\notes.txt` | D2 练习复盘（踩到的坑 + 修正结论 + 惰性/立即规矩） | 已完成 |
-| `E:\python学习\03_命令行与数据格式.md` | sys.argv、lambda 与 sorted(key=)、JSON、异常进阶（raise/自定义异常）、pathlib 与编码/BOM + 5 练习 + 10 条自检 | 已写好，待学（D2 剩余 + D3） |
+| `E:\python学习\03_命令行与数据格式.md` | sys.argv、lambda 与 sorted(key=)、JSON、异常进阶（raise/自定义异常）、pathlib 与编码/BOM + 5 练习 + 10 条自检 | 第 1–3 章已学，第 4 章读到 raise，第 5 章未学 |
 | `E:\python学习\day02_practice.py` | 第二册 5 道练习的成品代码 | 已跑通 |
 | `E:\python学习\textstat.py` | D2 验收作品：命令行文本统计工具 | 已完成，5 种情况验证通过 |
 | `E:\python学习\argv_demo.py` / `read_demo.py` / `scratch.py` | 学 `sys.argv`、读文件、`sorted` 时的一次性实验 | 学习痕迹，可留可删 |
+| `E:\python学习\json_demo.py` + `demo.json` | 学 JSON 的四个实验（dumps/loads/dump/load） | 已验证 |
+| `E:\python学习\contacts.py` + `contacts.json` | 第三册练习 3：通讯录存读 | 已跑通（3 个测试） |
 
 ## 六、容易错的 14 条（复习重点）
 
