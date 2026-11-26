@@ -1,5 +1,9 @@
-﻿__pycache__/
+__pycache__/
 *.pyc
 .env
 .vscode/
 fruits.txt
+
+# 程序跑出来的测试数据，不是源码
+demo.json
+contacts.json
