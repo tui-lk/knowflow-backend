@@ -1,7 +1,7 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-11-26 02:20
+> 最后更新：2026-11-26 14:41
 
 ## 一、目标与计划
 
@@ -18,21 +18,22 @@
 | Python | 3.13.15，`D:\python\python3.13`（`python` / `py` / `pip` 都可用） |
 | 扩展 | ms-python.python + Pylance + Python Debugger + Python Environments |
 | 工作区 | `E:\python学习`（所有练习都放这儿） |
-| Git | 已安装 2.55.0，**仓库还没初始化** |
+| Git | 2.55.0，**仓库已初始化**：`E:\python学习`，分支 `main`，身份 `lucky <1932776298@qq.com>`（local），首个 commit `cb02a72` |
 
 历史问题（已解决，备查）：2026-11-24 VS Code 安装目录被失败的更新破坏（残留 `7e7950df89`、`6928394f91`），已删干净重装。
 
-## 三、已完成（截至 2026-11-26 02:20）
+## 三、已完成（截至 2026-11-26 14:41）
 
 - **D1 的一部分**：环境 ✅、基础语法自测（第一册 8 条自检，答对 6 条，第 6、7 条已纠正）
 - **第二册全部学完**：函数、文件读写、异常、模块 import
-- 已掌握并亲手写过的：`def` / 参数（含 `*args`）/ `return` vs `print` / 默认参数坑 / `with open` / `encoding="utf-8"` / `"w"` vs `"a"` / `try-except` / `import` / `if __name__ == "__main__"` / `enumerate` / 列表推导式 / 字典计数套路
+- **第二册 5 道练习整理完成**：`E:\python学习\day02_practice.py`，6 个函数 + `if __name__ == "__main__":` 统一调用，全部跑通（`average([])` → `None`、`load_fruits()` → `['苹果', '香蕉', '橙子']`）
+- **Git 仓库已初始化**：`.gitignore`（忽略 `__pycache__/`、`*.pyc`、`.env`、`.vscode/`、`fruits.txt`）+ 第一个 commit
+- 已掌握并亲手写过的：`def` / 参数（含 `*args`）/ `return` vs `print` / 默认参数坑 / `with open` / `encoding="utf-8"` / `"w"` vs `"a"` / `try-except` / `import` / `if __name__ == "__main__"` / `enumerate` / 列表推导式 / 字典计数套路 / **生成器表达式 vs 列表推导式（惰性 vs 立即）** / `readlines` + `strip` / `rstrip`
+- **今日复盘写在**：`E:\python学习\notes.txt` 末尾（4 个坑 + 4 条结论 + 1 条规矩，见该文件）
 
-## 四、未完成（明天从这里开始）
+## 四、未完成（从这里开始）
 
-1. **整理 5 道练习**（`day02_practice.py` 现在只剩第 5 题，1-4 题被覆盖了，要重写进一个文件，末尾用 `if __name__ == "__main__":` 统一调用）
-2. **Git 初始化**：`git init` → `.gitignore`（忽略 `__pycache__/`、`.env`、测试数据）→ 第一个 commit
-3. **D2 验收作品**：`E:\python学习\textstat.py` —— 命令行文本统计工具
+1. **D2 验收作品**：`E:\python学习\textstat.py` —— 命令行文本统计工具
    - 功能：读 txt，输出行数/单词数/字符数/最高频词 top3
    - 必须拆函数：`read_text` / `count_lines` / `count_words` / `count_chars` / `top_words` / `main`
    - 必须处理：命令行参数（`sys.argv`）、文件不存在、空文件
@@ -43,9 +44,11 @@
 | 文件 | 内容 | 状态 |
 |---|---|---|
 | `E:\python学习\01_基础语法.md` | 变量/类型、字符串、列表、字典、条件、循环 + 5 练习 + 8 条自检 | 已学完，待复习 |
-| `E:\python学习\02_函数与文件.md` | 函数、文件读写、异常、模块 + 5 练习 + 8 条自检 | 已学完，练习未做完 |
+| `E:\python学习\02_函数与文件.md` | 函数、文件读写、异常、模块 + 5 练习 + 8 条自检 | 已学完，练习已做完 |
+| `E:\python学习\notes.txt` | D2 练习复盘（踩到的坑 + 修正结论 + 惰性/立即规矩） | 已完成 |
+| `E:\python学习\day02_practice.py` | 第二册 5 道练习的成品代码 | 已跑通 |
 
-## 六、容易错的 12 条（复习重点）
+## 六、容易错的 14 条（复习重点）
 
 1. `int(input())` 忘了转类型 → 字符串参与运算报 TypeError
 2. 变量名用了 `sum` / `list` → 覆盖内置函数
@@ -59,6 +62,8 @@
 10. `try` 写在函数里、错在函数外 → 接不住（`try` 要包住出错的那句话）
 11. `int("abc")` 是 ValueError 不是 TypeError（类型对、值不对）
 12. 改了代码没保存 → `import` 读到磁盘上的旧文件
+13. `( ... for ... )` 生成器出了 `with` 再取 → `ValueError: I/O operation on closed file`（惰性的东西不能活过 `with`）
+14. `encoding="utf-8"` 写成 `utf=8` → 3.13 会容错规范化，旧版本直接 `LookupError`，别依赖容错
 
 ## 七、学习偏好（继续照这个来）
 
@@ -68,6 +73,6 @@
 - 遇到报错：先自己读 traceback 最后一行，说出猜测再问
 - 讲新概念要配**能跑的例子**，例子输出要实际跑过核对
 
-## 八、明天开场就这么说
+## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D2。
+> 读 `E:\python学习\PROGRESS.md`，我继续 D2（写 textstat.py）。
