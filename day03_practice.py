@@ -1,5 +1,17 @@
 from pathlib import Path
 
+class ReadError(Exception):
+    pass
+
+class FileMissingError(ReadError):
+    pass
+
+class NotAFileError(ReadError):
+    pass
+
+class EmptyFileError(ReadError):
+    pass
+
 def parse_score(raw):
     try:
         score=int(raw)
@@ -12,12 +24,12 @@ def parse_score(raw):
 def read_text_safe(path):
     p=Path(path)
     if p.is_dir():
-        raise IsADirectoryError(f"这是个目录:{path}")
+        raise NotAFileError(f"这是个目录:{p}")
     if not p.exists():
-        raise FileNotFoundError(f"找不到该文件:{path}")
+        raise FileMissingError(f"找不到该文件:{p}")
     text=p.read_text(encoding="utf-8")
     if text=="":
-        raise ValueError(f"该文件为空:{path}")
+        raise EmptyFileError(f"该文件为空:{p}")
     return text
     
 
@@ -27,7 +39,7 @@ if __name__=="__main__":
     for file in files:
         try:
             print(read_text_safe(file))
-        except Exception as e:
+        except ReadError as e:
             print(type(e).__name__,"|",e)
     
     

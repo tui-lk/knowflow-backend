@@ -61,7 +61,7 @@
 - **开场第一件事**：补齐 `class` 的完整语法（`self` / `__init__` / 方法），因为 D5 会一直写类；只看「数据模板」这一面不够了
 - **遗留可选项（不影响进度）**：
   1. `textstat.py` 的 `main` 有两份重复逻辑，可合并成「解析参数 → 读文件 → 只输出分岔」
-  2. 自定义异常 `class XError(Exception)` —— 学完类就能回头补 `read_text_safe`
+  2. ~~自定义异常~~ —— **已完成（11-28 晚）**：`ReadError` + 三个子类（`FileMissingError` / `NotAFileError` / `EmptyFileError`），`main` 里一个 `except ReadError` 统一接住
   3. `app.py` 里 `"you sent"` 键名带空格，应改成 `you_sent`
   4. `async def` 还没碰（后面讲并发/调模型时再补）
 
