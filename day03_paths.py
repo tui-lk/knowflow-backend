@@ -1,0 +1,15 @@
+from pathlib import Path
+print("-----")
+p=Path(__file__)
+print(p)
+print(p.name)            
+print(p.stem)
+print(p.suffix)
+print(p.parent)
+print("-----")
+data=p.parent/"demo.json"
+print(data)
+print(data.exists())
+print(data.is_file())
+print(data.is_dir())
+print(Path("demo.json").exists())
