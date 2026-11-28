@@ -1,14 +1,14 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-11-28 12:45
+> 最后更新：2026-11-28 16:00
 
 ## 一、目标与计划
 
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D3 已完成。按日期今天（11-28）应是 D4，**实际落后约 1 天**（D3 于 11-28 中午补完）
+- **进度**：D1–D4 已完成（D3 于 11-28 中午补完）；D4 按原计划内容已达标，只是实际只用了 5 小时左右
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 
 ## 二、环境（已就绪，别再折腾）
@@ -43,15 +43,27 @@
 7. **概念补齐**：`repr` vs `str`；内置函数 / 模块函数 / **方法**（带点的是方法）；`try` 的作用范围；异常接住后三种去向（`print` 给人看 / `raise` 往上 / `pass` 吞掉）
 8. **自检**：第三册 10 条过（抽查 7、9 条，已纠正「宽异常顺序」「`resolve` 到底解决什么问题」两处表述）
 
+### D4（2026-11-28）✅
+1. **HTTP 骨架**：实测原始请求/响应报文（起始行 / 头 / 空行 / 体）；`Content-Length` 按字节算（中文 7 字符 = 13 字节 + BOM 3 = 16）；方法支持由**服务器程序**决定（`http.server` 只认 GET，POST 回 501）
+2. **路由 = 地址 → 函数**：没登记就 404；`@app.get/post` 装饰器登记；`/docs` 与 `/openapi.json` 自动生成
+3. **三种参数位置**：path（`/hello/{name}`，占位符名 = 函数参数名）、query（`/sum?a=1&b=2`，`int` 注解自动转换）、body（`POST` 的 JSON）
+4. **422 校验**：`detail` 里 `type` / `loc`（`["query","a"]` vs `["body","a"]`）/ `msg` / `input`（`null` 表示没传）
+5. **Pydantic 模型**：`class X(BaseModel)` 字段注解 + 默认值 → 校验 + `model_dump()` + `/docs` 真字段（`additionalProp1` 消失）；函数里拿到的是实例，用 `data.a` 而不是 `data["a"]`
+6. **角色分工**：uvicorn（门房）/ FastAPI（路由+解析+JSON+文档+校验）/ `app.py`（你的规则）/ venv（项目独立依赖）
+7. **工程习惯**：venv 创建、`pip freeze > requirements.txt`、`--reload`、`.venv` 不进仓库
+8. **一份数据的四种形态**：客户端对象 → JSON 文本 → UTF-8 字节 → 服务端 dict → Pydantic 实例
+
 ### 已掌握（新增）
 `pathlib` 属性与 `/` 拼接 / `__file__`+`resolve()`+`parent` / **cwd 与脚本目录的区别** / 相对路径三条规则（资源文件锚 `__file__`、用户参数原样用、别硬编码 `E:\...`）/ BOM 与 `utf-8-sig` / `repr` / 方法调用 / `json.dumps` vs `dump` / argv 开关解析
 
-## 四、D4 从这里开始（2026-11-28）
-- **D4 内容待定**：开工时先读计划文件里 D4 当天要求，再定第一步
-- 遗留可选项（不影响进度）：
-  1. `textstat.py` 的 `main` 有两份重复逻辑（读文件+查空+统计写了两遍），可合并成「解析参数 → 读文件 → 只输出分岔」
-  2. 自定义异常 `class XError(Exception)` —— 等学「类」那一册再回来补 `read_text_safe`
-  3. `--json` 的 `indent=2` 是否保留（给程序读可去掉，给人看保留）
+## 四、D5 从这里开始（2026-11-29）
+- **计划原文**：11/29｜D5：Pydantic、数据校验、请求体、响应模型、状态码；验收成果：**完成请求参数校验**
+- **开场第一件事**：补齐 `class` 的完整语法（`self` / `__init__` / 方法），因为 D5 会一直写类；只看「数据模板」这一面不够了
+- **遗留可选项（不影响进度）**：
+  1. `textstat.py` 的 `main` 有两份重复逻辑，可合并成「解析参数 → 读文件 → 只输出分岔」
+  2. 自定义异常 `class XError(Exception)` —— 学完类就能回头补 `read_text_safe`
+  3. `app.py` 里 `"you sent"` 键名带空格，应改成 `you_sent`
+  4. `async def` 还没碰（后面讲并发/调模型时再补）
 
 ## 五、笔记文件
 
@@ -66,6 +78,7 @@
 | `E:\python学习\textstat.py` | D2 验收作品 + D3 加了 `--json` | 文本/JSON 两种输出都验证 |
 | `E:\python学习\day03_paths.py` | 路径练习：`__file__` 属性 + 相对/绝对对比 | 已在两个 cwd 下验证 |
 | `E:\python学习\day03_encoding.py` | 编码练习：plain/bom/gbk 三文件读写对比 | 已跑通 |
+| `E:\python学习\fastapi_demo\` | D4 起的后端项目：`.venv` + `app.py`（4 条路由）+ `requirements.txt` | 服务可启动，`/docs` 全通 |
 | `E:\python学习\argv_demo.py` / `read_demo.py` / `scratch.py` | 一次性实验 | 学习痕迹，可留可删 |
 | `E:\python学习\json_demo.py` + `demo.json` | JSON 四实验 | 已验证 |
 | `E:\python学习\contacts.py` + `contacts.json` | 第三册练习 3 | 已跑通 |
@@ -112,4 +125,4 @@
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D4。
+> 读 `E:\python学习\PROGRESS.md`，我继续 D5。
