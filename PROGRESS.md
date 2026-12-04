@@ -1,14 +1,14 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-12-01 19:55
+> 最后更新：2026-12-03 22:40
 
 ## 一、目标与计划
 
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D7 已完成。D6 曾顺延一天（12-01 上午补完），D7 于 12-01 当晚完成
+- **进度**：D1–D8 已完成。D6 曾顺延一天（12-01 上午补完），D7 于 12-01 当晚完成；D8 原定 12-02，12-02 休息一天，12-03 晚补完（D9 顺延到 12-04）
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -57,39 +57,50 @@
 4. Release v0.1 发布
 5. 独立复现：ZIP → 新目录 → `venv` → `pip install -r requirements.txt` → 建 `.env` → `uvicorn --port 8001` → `/ask` 通过（README 合格）
 
+### D8（2026-12-03）✅ 拆分 main.py，完成基础分层
+1. 结构：`app.py` 只负责创建 app、注册异常处理器、`include_router`×3；业务拆进 `core/`（config、exceptions）、`models/`（order、ask）、`services/`（ask_service）、`routers/`（demo、order、ask）
+2. `APIRouter`：和 app 一样有 `.get/.post` 装饰器，但不监听端口，只能被 `app.include_router(router)` 收编；装饰器从 `@app.xxx` 改成 `@router.xxx`，函数体不动
+3. 拆层的代价与收益：每个文件要自己 import 依赖（`ask_service.py` 要 `httpx`/`HTTPException`/`DEEPSEEK_KEY`），换来“改订单只开 `routers/order.py`”
+4. `@app.exception_handler(...)` 与 `app.add_exception_handler(...)` 等价（前者是后者的语法糖）；处理函数拆到别的文件后，只能用后者显式注册
+5. 踩坑：FastAPI 0.165 里 `include_router` 不再把路由复制进 `app.routes`，而是塞 `_IncludedRouter` 占位对象 → `len(app.app.routes)` 是 4+3=7，不是 12；**数路由要用 `app.openapi()["paths"]`**（公开契约，不随版本变）
+6. 踩坑：`python -c ...` 用了系统解释器 → `ModuleNotFoundError: No module named 'fastapi'`；要 `.\.venv\Scripts\python.exe -c ...`
+7. 验收：`/docs` 8 条；`/sum?a=1&b=2` 200 得 3；`/checkout` 201 得 60/2；`/order` 坏数据仍是自定义 422；`/ask` 200
+8. 提交：`1b3eb73 D8: 拆分 main.py 为 core/models/services/routers 分层`（13 文件，+155/−125）
+
 ### 欠账补课
 - **`yield` 生成器**（11-30 补）：调用不执行、`next()` 逐段、`StopIteration`、只能消费一次；`countdown`/`stream_text`/`chunks` 三个练习跑通；`sum(生成器表达式)` 同源
 - **模块与包**（12-01 补）：`__init__.py`、绝对导入 vs 相对导入、`python -m pkg.模块`、`if __name__ == "__main__"`、直接跑包内模块报 `ImportError: attempted relative import with no known parent package`
 
 ### 已掌握（新增）
-`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块
+`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）
 
-## 四、D8 从这里开始（2026-12-02）
+## 四、D9 从这里开始（2026-12-04）
 
-- **计划原文**：12/2｜D8：项目目录结构、router、service、配置文件；验收成果：**拆分 main.py，完成基础分层**
-- **现状**：`fastapi_demo/app.py` 已 129 行，包含 import、`load_dotenv`、异常处理器、8 条路由、7 个模型——全挤在一个文件里
-- **目标结构（建议）**：
+- **计划原文**：12/3｜D9：MySQL 基础、连接数据库、SQL、CRUD、索引概念；验收成果：**建立 documents 表并完成增删改查；知道什么场景该建索引**
+- **现状**：后端已分层，`app.py` 只剩 13 行；还没有任何数据库代码，`services/` 里只有调大模型的一个函数
+- **D8 交付的结构**：
 
 ```
 fastapi_demo/
-├── app.py                # 入口：创建 app、注册路由、注册异常处理器
+├── app.py                # 13 行：创建 app、注册异常处理器、include_router×3
 ├── core/
-│   ├── config.py         # 读 .env，暴露 DEEPSEEK_KEY 等
-│   └── exceptions.py     # loc_to_str + RequestValidationError handler
+│   ├── config.py         # load_dotenv + DEEPSEEK_KEY
+│   └── exceptions.py     # loc_to_str + 422 handler
 ├── models/
-│   ├── order.py          # Order / Item / Cart / CheckOut
+│   ├── order.py          # EchoRequest / Order / OrderOut / Item / Cart / CheckOut
 │   └── ask.py            # AskIn / AskOut
 ├── routers/
 │   ├── demo.py           # /、/hello、/sum、/echo、/echo2
 │   ├── order.py          # /order、/checkout
 │   └── ask.py            # /ask
 └── services/
-    └── ask_service.py    # 调 DeepSeek 的逻辑（httpx）
+    └── ask_service.py    # ask_deepseek(question) -> str
 ```
 
-- **拆分顺序建议**：config → exceptions → models → services → routers → app 组装；每拆一步跑一次 `/docs` 确认没炸
-- **会用到的今天补的知识**：包、相对导入、`-m` 运行、入口在最外层
-- **验收**：`uvicorn app:app` 照常启动，8 条路由全在 `/docs` 里，`/ask` 仍 200
+- **开工前确认（12-04 第一件事）**：MySQL 装了没、服务在跑没（`Get-Service *mysql*`）；用哪个库、账号密码；驱动选 `pymysql` 还是 `mysql-connector-python`（先定一个，别混着用）
+- **D9 预计产出**：`documents` 表建表 SQL、一条最小连接脚本、对表做一遍增删改查、索引笔记（哪类字段适合建：常被查、区分度高）
+- **验收**：能对 `documents` 完成增删改查；能举例说明什么字段该建索引、什么不该
+- **欠账提醒**：装饰器原理（D10 前）、`async/await`（D12 前）、pytest（D9–D10 之间）
 
 ### 欠账清单（到点我来提，不靠你记）
 
@@ -99,13 +110,13 @@ fastapi_demo/
 | ~~模块与包~~ | 已补（12-01） | ✅ | D8 分层要用 |
 | **装饰器原理** | 只会用 `@app.get`、`@app.exception_handler`，不知内部 | **D10 前** | D13 加日志/计时装饰器、面试常问 |
 | **`async/await`** | 完全没碰 | **D12 前** | 面试问「为什么 FastAPI 用 async」；`/ask` 里同步 httpx 会阻塞线程 |
-| **测试（pytest）** | 全部手动验证 | **D8–D10 之间** | 后面数据库/检索靠手点会漏；面试必问「怎么测试的」 |
+| **测试（pytest）** | 全部手动验证（D8 没动） | **D9–D10 之间** | 后面数据库/检索靠手点会漏；面试必问「怎么测试的」 |
 
 ### 其他遗留（不影响进度）
 1. `textstat.py` 的 `main` 有两份重复逻辑，可合并（一直没做）
-2. `app.py` 里 `"internal_code": "SECRET-42"` 是教学用的假字段，D8 拆分时删掉
-3. 两个 uvicorn 抢 8000 端口的问题，D8 开始前先确认只留一个
-4. `fastapi_demo/day06_llm.py` 是最小客户端脚本，拆分后可考虑移进 `scripts/`
+2. ~~`app.py` 里 `"internal_code": "SECRET-42"`~~ 已删（12-03）
+3. 8000 端口（PID 30156）和 8001 端口（PID 36568）还各挂着一个旧进程，D9 开工前清掉，只留自己起的那一个
+4. `fastapi_demo/day06_llm.py` 是最小客户端脚本，可考虑移进 `scripts/`
 
 ## 五、笔记文件
 
@@ -114,14 +125,18 @@ fastapi_demo/
 | `E:\python学习\01_基础语法.md` | 变量/类型、字符串、列表、字典、条件、循环 | 已学完，待复习 |
 | `E:\python学习\02_函数与文件.md` | 函数、文件读写、异常、模块 | 已学完 |
 | `E:\python学习\03_命令行与数据格式.md` | `sys.argv`、lambda/sorted、JSON、异常进阶、pathlib 与编码 | 全册学完 |
-| `E:\python学习\README.md` | 项目说明（GitHub 首页展示） | 已完成，v0.1 版 |
+| `E:\python学习\README.md` | 项目说明（GitHub 首页展示） | v0.1 已发布；D8 后目录结构待更新 |
 | `E:\python学习\textstat.py` | D2 验收作品 + `--json` | 可用 |
 | `E:\python学习\day02_practice.py` / `day03_practice.py` | 练习 | 已跑通 |
 | `E:\python学习\day03_paths.py` / `day03_encoding.py` | 路径 / 编码实验 | 已跑通 |
 | `E:\python学习\day06_yield.py` | `yield` 三个练习 | 已跑通 |
 | `E:\python学习\day06_httpx.py` | httpx 请求本地服务三例 | 已跑通 |
 | `E:\python学习\pkg_demo\` + `pkg_demo_main.py` | 包与模块练习 | 已跑通，已提交 |
-| `E:\python学习\fastapi_demo\app.py` | 8 条路由 + 7 个模型 + 异常处理器（129 行） | D8 要拆 |
+| `E:\python学习\fastapi_demo\app.py` | 13 行：创建 app、注册异常处理器、include_router×3 | D8 拆完 |
+| `E:\python学习\fastapi_demo\core\` | `config.py`（load_dotenv + DEEPSEEK_KEY）、`exceptions.py`（loc_to_str + 422 handler） | D8 新建 |
+| `E:\python学习\fastapi_demo\models\` | `order.py`（6 个模型）、`ask.py`（AskIn / AskOut） | D8 新建 |
+| `E:\python学习\fastapi_demo\services\` | `ask_service.ask_deepseek(question) -> str` | D8 新建 |
+| `E:\python学习\fastapi_demo\routers\` | `demo.py` / `order.py` / `ask.py` 三个 `APIRouter` | D8 新建 |
 | `E:\python学习\fastapi_demo\day06_llm.py` | 调用 DeepSeek 的最小客户端 | 已跑通 |
 | `E:\python学习\fastapi_demo\requirements.txt` | 依赖快照 | 已含 httpx |
 
@@ -162,6 +177,10 @@ fastapi_demo/
 33. **直接运行包内模块** → `ImportError: attempted relative import with no known parent package`，改用 `python -m pkg.module`
 34. **`/docs` 是打开时的快照**：改完 `status_code` / 路由不刷新页面，会看到 *Undocumented*
 35. **`httpx.post` 的 body 用 `json=` 不是 `params=`**（`params` 拼进 URL）
+36. **`python -c ...` 用了系统解释器** → `ModuleNotFoundError: No module named 'fastapi'`；项目里一律 `.\.venv\Scripts\python.exe`
+37. **数 `app.routes` 不等于路由数**：FastAPI 0.165 的 `include_router` 只塞 `_IncludedRouter` 占位，`len()` 会少算；数路由用 `app.openapi()["paths"]`
+38. **装饰器不能跨文件挂**：`@app.exception_handler` 拆到别的文件里就没法用了，改成 `app.add_exception_handler(异常类, 处理函数)`
+39. **`Field(...)` 一出现就必须显式写 `default=`**：`Field(description="...")` 会把字段变回必填
 
 ## 七、学习偏好（继续照这个来）
 
@@ -177,6 +196,6 @@ fastapi_demo/
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D8。
+> 读 `E:\python学习\PROGRESS.md`，我继续 D9。
 
-D8 开工前先确认：`uvicorn` 只留一个进程（8000 端口），`.env` 在位，GitHub 能 push。
+D9 开工前先确认：MySQL 服务在跑、驱动只选一个、8000/8001 那两个旧 uvicorn 已清掉、`.env` 在位。

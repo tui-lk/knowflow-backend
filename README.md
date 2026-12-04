@@ -8,7 +8,7 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 
 一个练习 Python 后端与大模型应用开发的仓库：
 
-- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应格式、调用 DeepSeek 完成问答
+- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应格式、调用 DeepSeek 完成问答、按 core / models / services / routers 分层
 - **计划中**：多轮对话、MySQL 持久化、文档切片与向量检索（KnowFlow v1.0）
 
 ## 技术栈
@@ -26,12 +26,24 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 
 ```
 fastapi_demo/
-├── app.py              # 路由、Pydantic 模型、异常处理器（D8 将拆分为 router/service/dao）
+├── app.py              # 入口：创建 app、注册异常处理器、收编 3 个 router
+├── core/
+│   ├── config.py       # load_dotenv + DEEPSEEK_KEY
+│   └── exceptions.py   # loc_to_str + 统一 422 处理器
+├── models/
+│   ├── order.py        # EchoRequest / Order / OrderOut / Item / Cart / CheckOut
+│   └── ask.py          # AskIn / AskOut
+├── routers/
+│   ├── demo.py         # /、/hello、/sum、/echo、/echo2
+│   ├── order.py        # /order、/checkout
+│   └── ask.py          # /ask
+├── services/
+│   └── ask_service.py  # ask_deepseek(question) -> str：调 DeepSeek
 ├── day06_llm.py        # 调用大模型的最小客户端
 └── requirements.txt    # 依赖清单（pip freeze）
 ```
 
-仓库根目录另有：`.env`（本地密钥，不进入仓库）、D1–D6 的学习笔记与练习脚本（`01_*.md` ~ `03_*.md`、`day0*_*.py`）。
+仓库根目录另有：`.env`（本地密钥，不进入仓库）、D1–D8 的学习笔记与练习脚本（`01_*.md` ~ `03_*.md`、`day0*_*.py`）。
 
 ## 安装与运行
 
@@ -105,5 +117,7 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | D4 | HTTP、FastAPI 路由、三种参数位置 | 完成 |
 | D5 | Pydantic 校验、`Field`、`response_model`、嵌套模型、自定义 422 | 完成 |
 | D6 | httpx、API Key 管理、DeepSeek API、Prompt | 完成 |
+| D7 | README、Git 流程、v0.1 发布、独立复现 | 完成 |
+| D8 | 拆分 `main.py`：core / models / services / routers 分层 | 完成 |
 
-后续按 25 天计划推进：D8 分层重构 → D9–D14 MySQL 与工程化 → D15–D21 RAG 项目。
+后续按 25 天计划推进：D9–D14 MySQL 与工程化 → D15–D21 RAG 项目。
