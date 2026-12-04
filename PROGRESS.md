@@ -1,14 +1,14 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-12-03 22:40
+> 最后更新：2026-12-05 00:10
 
 ## 一、目标与计划
 
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D8 已完成。D6 曾顺延一天（12-01 上午补完），D7 于 12-01 当晚完成；D8 原定 12-02，12-02 休息一天，12-03 晚补完（D9 顺延到 12-04）
+- **进度**：D1–D9 已完成。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成（当天 17:30 才开工，跨到 0 点后）
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -67,17 +67,27 @@
 7. 验收：`/docs` 8 条；`/sum?a=1&b=2` 200 得 3；`/checkout` 201 得 60/2；`/order` 坏数据仍是自定义 422；`/ask` 200
 8. 提交：`1b3eb73 D8: 拆分 main.py 为 core/models/services/routers 分层`（13 文件，+155/−125）
 
+### D9（2026-12-04）✅ MySQL 建表与 CRUD
+1. 建库建号：root 建 `knowflow`（utf8mb4）+ 专用账号 `knowflow@localhost`，只授权 `knowflow.*`；密码进 `.env`，不进代码/仓库
+2. 连库三件套：`pymysql`（纯 Python 驱动）+ 必须用 `.\.venv\Scripts\python.exe`（系统 python 没装依赖）+ `db_test.py` 里 `SELECT VERSION()/DATABASE()/USER()` 自证链路通
+3. 字段设计（和 AI 讨论后定稿）：`id / title / content / content_hash / source / file_type / status / created_at / updated_at`；重复文件靠 `content_hash`（SHA-256 → CHAR(64)）+ UNIQUE 索引识别，哈希在应用层算
+4. 类型选择：`BIGINT UNSIGNED` 自增主键；`VARCHAR(n)` 数的是**字符**；`CHAR` 定长（哈希）；`MEDIUMTEXT` 16MB；`DATETIME` 精确到秒（不是 TIMESTAMP）；InnoDB 才有事务/外键/行锁
+5. 踩坑：**失败的 INSERT 也消耗自增号**（1062 之后 id 从 1 跳到 3），id 有空洞，别当“第几条”用
+6. EXPLAIN 对比：无索引 `type=ALL`、扫 1001 行；建 `idx_title` 后 `type=ref`、1 行、`key_len=802`（=200×4+2）；`LIKE '%xx%'` 前置通配失效（`ALL`）；只查索引列且用前缀 LIKE 时 `Using index`（**覆盖索引**，不回表）
+7. 收尾：清测试数据、`ALTER TABLE ... AUTO_INCREMENT = 1`、DDL 落成 `sql/01_documents.sql`
+8. 验收：增删改查全跑通；重复插入复现 `ERROR 1062`；能说清什么字段该建索引（常查、区分度高、别给 status 这种低基数列建）
+
 ### 欠账补课
 - **`yield` 生成器**（11-30 补）：调用不执行、`next()` 逐段、`StopIteration`、只能消费一次；`countdown`/`stream_text`/`chunks` 三个练习跑通；`sum(生成器表达式)` 同源
 - **模块与包**（12-01 补）：`__init__.py`、绝对导入 vs 相对导入、`python -m pkg.模块`、`if __name__ == "__main__"`、直接跑包内模块报 `ImportError: attempted relative import with no known parent package`
 
 ### 已掌握（新增）
-`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）
+`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE`
 
-## 四、D9 从这里开始（2026-12-04）
+## 四、D10 从这里开始（2026-12-05）
 
-- **计划原文**：12/3｜D9：MySQL 基础、连接数据库、SQL、CRUD、索引概念；验收成果：**建立 documents 表并完成增删改查；知道什么场景该建索引**
-- **现状**：后端已分层，`app.py` 只剩 13 行；还没有任何数据库代码，`services/` 里只有调大模型的一个函数
+- **计划原文**：12/4｜D10：参数化查询、DAO 封装、防 SQL 注入；验收成果：**独立封装数据访问逻辑，业务层不出现裸 SQL**
+- **现状**：`documents` 表已建好（9 列 + 主键/唯一/普通三个索引），DDL 在 `sql/01_documents.sql`；但 Python 只有 `db_test.py` 一个探针，还不会增删改查
 - **D8 交付的结构**：
 
 ```
@@ -97,10 +107,10 @@ fastapi_demo/
     └── ask_service.py    # ask_deepseek(question) -> str
 ```
 
-- **开工前确认（12-04 第一件事）**：MySQL 装了没、服务在跑没（`Get-Service *mysql*`）；用哪个库、账号密码；驱动选 `pymysql` 还是 `mysql-connector-python`（先定一个，别混着用）
-- **D9 预计产出**：`documents` 表建表 SQL、一条最小连接脚本、对表做一遍增删改查、索引笔记（哪类字段适合建：常被查、区分度高）
-- **验收**：能对 `documents` 完成增删改查；能举例说明什么字段该建索引、什么不该
-- **欠账提醒**：装饰器原理（D10 前）、`async/await`（D12 前）、pytest（D9–D10 之间）
+- **开工前确认（12-05 第一件事）**：MySQL80 服务在跑、`.env` 六个变量齐、`db_test.py` 还能跑通（这三样任何一样断了，D10 都不开工）
+- **D10 预计产出**：`db.py`（拿连接的统一入口）+ `dao/documents_dao.py`（insert / find_by_id / find_by_hash / list / update_status / delete）+ 全部参数化查询 + 捕获 1062 转成“文档已存在”
+- **验收**：DAO 方法都能跑通；`routers/` 和 `services/` 里搜不到一条裸 SQL 字符串拼接；手动构造 `' OR 1=1 -- ` 之类的输入，证明注入不成立
+- **欠账提醒**：装饰器原理（D10 前）、pytest（D10 期间）、`async/await`（D12 前）
 
 ### 欠账清单（到点我来提，不靠你记）
 
@@ -110,7 +120,7 @@ fastapi_demo/
 | ~~模块与包~~ | 已补（12-01） | ✅ | D8 分层要用 |
 | **装饰器原理** | 只会用 `@app.get`、`@app.exception_handler`，不知内部 | **D10 前** | D13 加日志/计时装饰器、面试常问 |
 | **`async/await`** | 完全没碰 | **D12 前** | 面试问「为什么 FastAPI 用 async」；`/ask` 里同步 httpx 会阻塞线程 |
-| **测试（pytest）** | 全部手动验证（D8 没动） | **D9–D10 之间** | 后面数据库/检索靠手点会漏；面试必问「怎么测试的」 |
+| **测试（pytest）** | 全部手动验证（D8/D9 都没动） | **D10 期间** | 后面数据库/检索靠手点会漏；面试必问「怎么测试的」 |
 
 ### 其他遗留（不影响进度）
 1. `textstat.py` 的 `main` 有两份重复逻辑，可合并（一直没做）
@@ -133,7 +143,9 @@ fastapi_demo/
 | `E:\python学习\day06_httpx.py` | httpx 请求本地服务三例 | 已跑通 |
 | `E:\python学习\pkg_demo\` + `pkg_demo_main.py` | 包与模块练习 | 已跑通，已提交 |
 | `E:\python学习\fastapi_demo\app.py` | 13 行：创建 app、注册异常处理器、include_router×3 | D8 拆完 |
-| `E:\python学习\fastapi_demo\core\` | `config.py`（load_dotenv + DEEPSEEK_KEY）、`exceptions.py`（loc_to_str + 422 handler） | D8 新建 |
+| `E:\python学习\fastapi_demo\core\` | `config.py`（load_dotenv + DEEPSEEK_KEY + DB_* 五项）、`exceptions.py`（loc_to_str + 422 handler） | D8 建，D9 加了 DB 配置 |
+| `E:\python学习\fastapi_demo\db_test.py` | 连库探针：打印 VERSION/DATABASE/USER | D9 新建，D10 后可能删 |
+| `E:\python学习\sql\01_documents.sql` | `documents` 建表 DDL（含唯一索引 + idx_title） | D9 新建 |
 | `E:\python学习\fastapi_demo\models\` | `order.py`（6 个模型）、`ask.py`（AskIn / AskOut） | D8 新建 |
 | `E:\python学习\fastapi_demo\services\` | `ask_service.ask_deepseek(question) -> str` | D8 新建 |
 | `E:\python学习\fastapi_demo\routers\` | `demo.py` / `order.py` / `ask.py` 三个 `APIRouter` | D8 新建 |
@@ -181,6 +193,13 @@ fastapi_demo/
 37. **数 `app.routes` 不等于路由数**：FastAPI 0.165 的 `include_router` 只塞 `_IncludedRouter` 占位，`len()` 会少算；数路由用 `app.openapi()["paths"]`
 38. **装饰器不能跨文件挂**：`@app.exception_handler` 拆到别的文件里就没法用了，改成 `app.add_exception_handler(异常类, 处理函数)`
 39. **`Field(...)` 一出现就必须显式写 `default=`**：`Field(description="...")` 会把字段变回必填
+40. **`.env` 最后一行没换行** → 往里追加内容会粘在上一行屁股后面（用编辑器加最稳）
+41. **`DB_USER` 多打一个字母** → `Access denied ... (using password: YES)`，看着像密码错，其实是用户名错
+42. **PowerShell 快速编辑模式**：鼠标在窗口里点过一下，键盘输入被吞、一个字不回显；按 `Esc` 恢复
+43. **失败的 INSERT 也消耗 `AUTO_INCREMENT`** → 1062 之后 id 直接跳号，id 有空洞，别当“第几条”用
+44. **`LIKE '%xx%'` 前置 `%` 用不上 B+ 树索引**（`EXPLAIN` 里 `type=ALL`）；前缀已知（`'xx%'`）才能走 `range`
+45. **`VARCHAR(200)` 是 200 个字符不是字节**；`DATETIME` 只精确到秒，同一秒内的 UPDATE 看不出 `updated_at` 变化
+46. **`SELECT *` 用不上覆盖索引**：要的列不在索引里就得回表，`Extra` 里不会出现 `Using index`
 
 ## 七、学习偏好（继续照这个来）
 
@@ -196,6 +215,6 @@ fastapi_demo/
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D9。
+> 读 `E:\python学习\PROGRESS.md`，我继续 D10。
 
-D9 开工前先确认：MySQL 服务在跑、驱动只选一个、8000/8001 那两个旧 uvicorn 已清掉、`.env` 在位。
+D10 开工前先确认：MySQL80 在跑、`.env` 六个变量齐、`db_test.py` 能打出 `('8.0.46', 'knowflow', 'knowflow@localhost')`。

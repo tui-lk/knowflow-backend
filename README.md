@@ -8,7 +8,7 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 
 一个练习 Python 后端与大模型应用开发的仓库：
 
-- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应格式、调用 DeepSeek 完成问答、按 core / models / services / routers 分层
+- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应格式、调用 DeepSeek 完成问答、按 core / models / services / routers 分层、MySQL `documents` 表（建表 + 手工 CRUD 已验证）
 - **计划中**：多轮对话、MySQL 持久化、文档切片与向量检索（KnowFlow v1.0）
 
 ## 技术栈
@@ -20,6 +20,7 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 | Pydantic | 2.14 | 数据校验与序列化 |
 | uvicorn | 0.54 | ASGI 服务器 |
 | httpx | 0.29 | 调用大模型 API |
+| PyMySQL | 1.2 | MySQL 驱动 |
 | python-dotenv | 1.2 | 读取 `.env` 配置 |
 
 ## 目录结构
@@ -43,7 +44,7 @@ fastapi_demo/
 └── requirements.txt    # 依赖清单（pip freeze）
 ```
 
-仓库根目录另有：`.env`（本地密钥，不进入仓库）、D1–D8 的学习笔记与练习脚本（`01_*.md` ~ `03_*.md`、`day0*_*.py`）。
+仓库根目录另有：`.env`（本地密钥，不进入仓库）、`sql/`（建表 DDL）、D1–D9 的学习笔记与练习脚本（`01_*.md` ~ `03_*.md`、`day0*_*.py`）。
 
 ## 安装与运行
 
@@ -119,5 +120,6 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | D6 | httpx、API Key 管理、DeepSeek API、Prompt | 完成 |
 | D7 | README、Git 流程、v0.1 发布、独立复现 | 完成 |
 | D8 | 拆分 `main.py`：core / models / services / routers 分层 | 完成 |
+| D9 | MySQL 建库建表、`documents` 表、CRUD、索引与 `EXPLAIN` | 完成 |
 
-后续按 25 天计划推进：D9–D14 MySQL 与工程化 → D15–D21 RAG 项目。
+后续按 25 天计划推进：D10–D14 DAO 封装与工程化 → D15–D21 RAG 项目。
