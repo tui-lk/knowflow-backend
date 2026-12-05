@@ -1,14 +1,14 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-12-05 00:10
+> 最后更新：2026-12-06 00:40
 
 ## 一、目标与计划
 
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D9 已完成。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成（当天 17:30 才开工，跨到 0 点后）
+- **进度**：D1–D10 已完成。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 主体 12-05 白天，pytest 验收跨到 12-06 00:30
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -77,40 +77,30 @@
 7. 收尾：清测试数据、`ALTER TABLE ... AUTO_INCREMENT = 1`、DDL 落成 `sql/01_documents.sql`
 8. 验收：增删改查全跑通；重复插入复现 `ERROR 1062`；能说清什么字段该建索引（常查、区分度高、别给 status 这种低基数列建）
 
+### D10（2026-12-05）✅ DAO 封装、参数化查询、pytest
+1. `db.py`：`get_connection()` 统一入口，`autocommit=False`（显式 commit）+ `DictCursor`（查出来是 dict）；函数返回连接，不用全局变量
+2. `dao/documents_dao.py`：`insert_document` / `find_by_id` / `find_by_hash`，全部 `%s` 参数化；1062 翻译成自定义 `DocumentExistsError`（类体只要 docstring，`args[0]` 存哈希）
+3. 参数化实测：拼接 `' OR '1'='1` 查出全表，参数化返回空；`%` 通配要写进参数值，不能拼进 SQL
+4. `services/documents_service.py`：算 SHA-256 → 先查重 → 插入，并发时靠唯一索引兜底，转 `DocumentDuplicateError(existing_id)`
+5. `routers/documents.py`：`POST /documents`，成功 201，重复 409，`response_model=DocumentOut` 过滤掉 content/hash 等多余字段
+6. pytest：`tests/test_documents.py`，`TestClient` 进程内调 app（不起 uvicorn）；`@pytest.fixture(autouse=True)` + `yield` 清测试数据；3 个用例全过（仅 1 条 starlette/httpx 弃用警告）
+7. 踩坑：`get_connection` 少写 `()` → `'function' object has no attribute 'cursor'`；单元素元组漏逗号 `(x)`；`except` 必须写在 `finally` 前
+
 ### 欠账补课
 - **`yield` 生成器**（11-30 补）：调用不执行、`next()` 逐段、`StopIteration`、只能消费一次；`countdown`/`stream_text`/`chunks` 三个练习跑通；`sum(生成器表达式)` 同源
 - **模块与包**（12-01 补）：`__init__.py`、绝对导入 vs 相对导入、`python -m pkg.模块`、`if __name__ == "__main__"`、直接跑包内模块报 `ImportError: attempted relative import with no known parent package`
 
 ### 已掌握（新增）
-`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE`
+`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义
 
-## 四、D10 从这里开始（2026-12-05）
+## 四、D11 从这里开始（2026-12-06）
 
-- **计划原文**：12/4｜D10：参数化查询、DAO 封装、防 SQL 注入；验收成果：**独立封装数据访问逻辑，业务层不出现裸 SQL**
-- **现状**：`documents` 表已建好（9 列 + 主键/唯一/普通三个索引），DDL 在 `sql/01_documents.sql`；但 Python 只有 `db_test.py` 一个探针，还不会增删改查
-- **D8 交付的结构**：
-
-```
-fastapi_demo/
-├── app.py                # 13 行：创建 app、注册异常处理器、include_router×3
-├── core/
-│   ├── config.py         # load_dotenv + DEEPSEEK_KEY
-│   └── exceptions.py     # loc_to_str + 422 handler
-├── models/
-│   ├── order.py          # EchoRequest / Order / OrderOut / Item / Cart / CheckOut
-│   └── ask.py            # AskIn / AskOut
-├── routers/
-│   ├── demo.py           # /、/hello、/sum、/echo、/echo2
-│   ├── order.py          # /order、/checkout
-│   └── ask.py            # /ask
-└── services/
-    └── ask_service.py    # ask_deepseek(question) -> str
-```
-
-- **开工前确认（12-05 第一件事）**：MySQL80 服务在跑、`.env` 六个变量齐、`db_test.py` 还能跑通（这三样任何一样断了，D10 都不开工）
-- **D10 预计产出**：`db.py`（拿连接的统一入口）+ `dao/documents_dao.py`（insert / find_by_id / find_by_hash / list / update_status / delete）+ 全部参数化查询 + 捕获 1062 转成“文档已存在”
-- **验收**：DAO 方法都能跑通；`routers/` 和 `services/` 里搜不到一条裸 SQL 字符串拼接；手动构造 `' OR 1=1 -- ` 之类的输入，证明注入不成立
-- **欠账提醒**：装饰器原理（D10 前）、pytest（D10 期间）、`async/await`（D12 前）
+- **计划原文**：12/5｜D11：多轮对话、messages、会话 ID、历史消息；验收成果：**同一会话连续提问并保留上下文**
+- **现状**：`/ask` 是单轮的（每次只有 system + user 两条消息）；`/documents` 已能上传入库；还没有 session 概念，历史消息没地方存
+- **开工前确认**：MySQL80 在跑、`pip list` 里有 pytest/pymysql、`python -m pytest -q` 3 个用例仍全绿（测试挂了先修测试，别带着红测试开工）
+- **D11 预计产出**：`sessions` / `messages` 两张表（或先用内存字典，但要能说清为什么）；`/chat` 接口带 `session_id`；把历史 messages 拼进请求
+- **验收**：同一个 `session_id` 连问两轮，第二轮问“我刚才问了什么”，模型能答出第一轮内容；不同 `session_id` 互不串台
+- **欠账提醒**：**装饰器原理（已过期，D11 开工先补 20 分钟）**、`async/await`（D12 前）
 
 ### 欠账清单（到点我来提，不靠你记）
 
@@ -118,9 +108,9 @@ fastapi_demo/
 |---|---|---|---|
 | ~~`yield` 生成器~~ | 已补（11-30） | ✅ | 流式输出要用 |
 | ~~模块与包~~ | 已补（12-01） | ✅ | D8 分层要用 |
-| **装饰器原理** | 只会用 `@app.get`、`@app.exception_handler`，不知内部 | **D10 前** | D13 加日志/计时装饰器、面试常问 |
+| **装饰器原理** | 只会用 `@app.get`、`@app.exception_handler`，不知内部 | **D11 开工先补（已过期）** | D13 加日志/计时装饰器、面试常问 |
 | **`async/await`** | 完全没碰 | **D12 前** | 面试问「为什么 FastAPI 用 async」；`/ask` 里同步 httpx 会阻塞线程 |
-| **测试（pytest）** | 全部手动验证（D8/D9 都没动） | **D10 期间** | 后面数据库/检索靠手点会漏；面试必问「怎么测试的」 |
+| ~~测试（pytest）~~ | 已补（12-05）：`tests/test_documents.py` 3 个用例 | ✅ | 后面数据库/检索靠手点会漏；面试必问「怎么测试的」 |
 
 ### 其他遗留（不影响进度）
 1. `textstat.py` 的 `main` 有两份重复逻辑，可合并（一直没做）
@@ -142,13 +132,16 @@ fastapi_demo/
 | `E:\python学习\day06_yield.py` | `yield` 三个练习 | 已跑通 |
 | `E:\python学习\day06_httpx.py` | httpx 请求本地服务三例 | 已跑通 |
 | `E:\python学习\pkg_demo\` + `pkg_demo_main.py` | 包与模块练习 | 已跑通，已提交 |
-| `E:\python学习\fastapi_demo\app.py` | 13 行：创建 app、注册异常处理器、include_router×3 | D8 拆完 |
+| `E:\python学习\fastapi_demo\app.py` | 15 行：创建 app、注册异常处理器、include_router×4 | D8 拆完，D10 加 documents |
 | `E:\python学习\fastapi_demo\core\` | `config.py`（load_dotenv + DEEPSEEK_KEY + DB_* 五项）、`exceptions.py`（loc_to_str + 422 handler） | D8 建，D9 加了 DB 配置 |
-| `E:\python学习\fastapi_demo\db_test.py` | 连库探针：打印 VERSION/DATABASE/USER | D9 新建，D10 后可能删 |
+| `E:\python学习\fastapi_demo\db.py` | `get_connection()`：autocommit=False + DictCursor | D10 新建 |
+| `E:\python学习\fastapi_demo\db_test.py` | 连库探针：打印 VERSION/DATABASE/USER | D9 新建，可删 |
 | `E:\python学习\sql\01_documents.sql` | `documents` 建表 DDL（含唯一索引 + idx_title） | D9 新建 |
-| `E:\python学习\fastapi_demo\models\` | `order.py`（6 个模型）、`ask.py`（AskIn / AskOut） | D8 新建 |
-| `E:\python学习\fastapi_demo\services\` | `ask_service.ask_deepseek(question) -> str` | D8 新建 |
-| `E:\python学习\fastapi_demo\routers\` | `demo.py` / `order.py` / `ask.py` 三个 `APIRouter` | D8 新建 |
+| `E:\python学习\fastapi_demo\models\` | `order.py`、`ask.py`、`document.py`（DocumentIn / DocumentOut） | D8/D10 |
+| `E:\python学习\fastapi_demo\services\` | `ask_service.ask_deepseek`、`documents_service.create_document` | D8/D10 |
+| `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`：insert / find_by_id / find_by_hash + `DocumentExistsError` | D10 新建 |
+| `E:\python学习\fastapi_demo\routers\` | `demo.py` / `order.py` / `ask.py` / `documents.py` 四个 `APIRouter` | D8/D10 |
+| `E:\python学习\fastapi_demo\tests\` | `test_documents.py`：201 / 409 / 422 三个用例 | D10 新建 |
 | `E:\python学习\fastapi_demo\day06_llm.py` | 调用 DeepSeek 的最小客户端 | 已跑通 |
 | `E:\python学习\fastapi_demo\requirements.txt` | 依赖快照 | 已含 httpx |
 
@@ -200,6 +193,12 @@ fastapi_demo/
 44. **`LIKE '%xx%'` 前置 `%` 用不上 B+ 树索引**（`EXPLAIN` 里 `type=ALL`）；前缀已知（`'xx%'`）才能走 `range`
 45. **`VARCHAR(200)` 是 200 个字符不是字节**；`DATETIME` 只精确到秒，同一秒内的 UPDATE 看不出 `updated_at` 变化
 46. **`SELECT *` 用不上覆盖索引**：要的列不在索引里就得回表，`Extra` 里不会出现 `Using index`
+47. **`get_connection` 少写 `()`** → `'function' object has no attribute 'cursor'`
+48. **单元素参数元组漏逗号**：`(x)` 是标量，`(x,)` 才是元组；两个占位符时直接 TypeError
+49. **`except` 必须写在 `finally` 前面**；`finally` 里的 `close()` 无论成败都会执行
+50. **pytest 用例共用真数据库** → 必须 fixture 清理，否则第二次跑就撞唯一索引
+51. **`TestClient` 在进程内直接调 app**，不用起 uvicorn、不占端口，比分端口快得多
+52. **409 是“冲突”不是“请求错”**：重复上传、状态冲突用它；字段校验不过才是 422
 
 ## 七、学习偏好（继续照这个来）
 
@@ -215,6 +214,6 @@ fastapi_demo/
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D10。
+> 读 `E:\python学习\PROGRESS.md`，我继续 D11。
 
-D10 开工前先确认：MySQL80 在跑、`.env` 六个变量齐、`db_test.py` 能打出 `('8.0.46', 'knowflow', 'knowflow@localhost')`。
+D11 开工前先确认：MySQL80 在跑、`python -m pytest -q` 3 个用例全绿、装饰器补课先做完。
