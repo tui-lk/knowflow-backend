@@ -1,14 +1,14 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-12-06 00:40
+> 最后更新：2026-12-07 00:25
 
 ## 一、目标与计划
 
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D10 已完成。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 主体 12-05 白天，pytest 验收跨到 12-06 00:30
+- **进度**：D1–D11 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完（跨到 12-07 00:20）
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -86,21 +86,30 @@
 6. pytest：`tests/test_documents.py`，`TestClient` 进程内调 app（不起 uvicorn）；`@pytest.fixture(autouse=True)` + `yield` 清测试数据；3 个用例全过（仅 1 条 starlette/httpx 弃用警告）
 7. 踩坑：`get_connection` 少写 `()` → `'function' object has no attribute 'cursor'`；单元素元组漏逗号 `(x)`；`except` 必须写在 `finally` 前
 
+### D11（2026-12-06）✅ 多轮对话与会话持久化
+1. 关键认知：**模型无状态**，多轮靠我们把历史 messages 回放；不是模型“记得”
+2. 表：`sessions`（id/title/created_at/updated_at）+ `messages`（id/session_id/role/content/created_at）；外键 `ON DELETE CASCADE` 删会话自动删消息；复合索引 `(session_id, id)` 保证按会话取且有序
+3. `dao/chat_dao.py`：create_session / get_session / add_message / list_messages；单参数元组必须 `(x,)`，INSERT 取 `lastrowid`，`fetchall()` 必须在 `with` 块内
+4. `services/ask_service.py` 重构：抽出通用的 `ask_chat(messages)`，`ask_deepseek(question)` 变成它的特例（薄封装），系统提示词提成 `SYSTEM_PROMPT` 常量共用
+5. `services/chat_service.py`：查/建会话 → 取历史 → 拼 `[system, ...history, user]` → 调模型 → 存本轮两条；顺序必须“先取历史再存”，否则问题重复出现
+6. `models/chat.py` + `routers/chat.py`：`POST /chat`，`session_id` 可空；不存在返回 404
+7. 验收：同一 session 两轮，第二轮答出“你刚才说你叫小林”；不存在的 id 404；消息 4 条按序落库；级联删除生效
+
 ### 欠账补课
 - **`yield` 生成器**（11-30 补）：调用不执行、`next()` 逐段、`StopIteration`、只能消费一次；`countdown`/`stream_text`/`chunks` 三个练习跑通；`sum(生成器表达式)` 同源
 - **模块与包**（12-01 补）：`__init__.py`、绝对导入 vs 相对导入、`python -m pkg.模块`、`if __name__ == "__main__"`、直接跑包内模块报 `ImportError: attempted relative import with no known parent package`
 
 ### 已掌握（新增）
-`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义
+`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构
 
-## 四、D11 从这里开始（2026-12-06）
+## 四、D12 从这里开始（2026-12-07）
 
-- **计划原文**：12/5｜D11：多轮对话、messages、会话 ID、历史消息；验收成果：**同一会话连续提问并保留上下文**
-- **现状**：`/ask` 是单轮的（每次只有 system + user 两条消息）；`/documents` 已能上传入库；还没有 session 概念，历史消息没地方存
-- **开工前确认**：MySQL80 在跑、`pip list` 里有 pytest/pymysql、`python -m pytest -q` 3 个用例仍全绿（测试挂了先修测试，别带着红测试开工）
-- **D11 预计产出**：`sessions` / `messages` 两张表（或先用内存字典，但要能说清为什么）；`/chat` 接口带 `session_id`；把历史 messages 拼进请求
-- **验收**：同一个 `session_id` 连问两轮，第二轮问“我刚才问了什么”，模型能答出第一轮内容；不同 `session_id` 互不串台
-- **欠账提醒**：**装饰器原理（已过期，D11 开工先补 20 分钟）**、`async/await`（D12 前）
+- **计划原文**：12/6｜D12：Token、上下文长度、历史消息截断；验收成果：**实现基础 Token 控制**
+- **现状**：`/chat` 已经把完整历史全部发给模型；问 20 轮后 `messages` 会很长，迟早超模型上下文上限（报 400/超长错误），而且每次都要为历史付 token 钱
+- **开工前确认**：`python -m pytest -q` 3 绿、`/chat` 两轮还能记住名字（拿 D11 的验法快速回归）
+- **D12 预计产出**：估算 token 的函数（先用 `len(text)` 的粗略算法即可，能说清误差来源）；`messages` 截断策略（保留 system + 最近 N 轮 / 最近 N 字符）；超长时的提示或自动裁剪
+- **验收**：构造一个长历史（比如 30 轮），确认发给模型的 messages 长度被控制住，且最近两轮不被截掉；能说出“为什么优先丢中间、不丢开头和结尾”
+- **欠账提醒**：**装饰器原理（已过期）**、**`async/await`（D12 前，今天必须补）**
 
 ### 欠账清单（到点我来提，不靠你记）
 
@@ -132,15 +141,16 @@
 | `E:\python学习\day06_yield.py` | `yield` 三个练习 | 已跑通 |
 | `E:\python学习\day06_httpx.py` | httpx 请求本地服务三例 | 已跑通 |
 | `E:\python学习\pkg_demo\` + `pkg_demo_main.py` | 包与模块练习 | 已跑通，已提交 |
-| `E:\python学习\fastapi_demo\app.py` | 15 行：创建 app、注册异常处理器、include_router×4 | D8 拆完，D10 加 documents |
+| `E:\python学习\fastapi_demo\app.py` | 17 行：创建 app、注册异常处理器、include_router×5 | D8 拆完，D10/D11 加路由 |
 | `E:\python学习\fastapi_demo\core\` | `config.py`（load_dotenv + DEEPSEEK_KEY + DB_* 五项）、`exceptions.py`（loc_to_str + 422 handler） | D8 建，D9 加了 DB 配置 |
 | `E:\python学习\fastapi_demo\db.py` | `get_connection()`：autocommit=False + DictCursor | D10 新建 |
 | `E:\python学习\fastapi_demo\db_test.py` | 连库探针：打印 VERSION/DATABASE/USER | D9 新建，可删 |
 | `E:\python学习\sql\01_documents.sql` | `documents` 建表 DDL（含唯一索引 + idx_title） | D9 新建 |
-| `E:\python学习\fastapi_demo\models\` | `order.py`、`ask.py`、`document.py`（DocumentIn / DocumentOut） | D8/D10 |
-| `E:\python学习\fastapi_demo\services\` | `ask_service.ask_deepseek`、`documents_service.create_document` | D8/D10 |
-| `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`：insert / find_by_id / find_by_hash + `DocumentExistsError` | D10 新建 |
-| `E:\python学习\fastapi_demo\routers\` | `demo.py` / `order.py` / `ask.py` / `documents.py` 四个 `APIRouter` | D8/D10 |
+| `E:\python学习\sql\02_sessions_messages.sql` | `sessions` / `messages` 建表 DDL（外键 + 级联 + 复合索引） | D11 新建 |
+| `E:\python学习\fastapi_demo\models\` | `order.py`、`ask.py`、`document.py`、`chat.py`（ChatIn / ChatOut） | D8/D10/D11 |
+| `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chat_service` | D8/D10/D11 |
+| `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`；`chat_dao.py`（会话 + 消息四个函数） | D10/D11 |
+| `E:\python学习\fastapi_demo\routers\` | `demo` / `order` / `ask` / `documents` / `chat` 五个 `APIRouter` | D8/D10/D11 |
 | `E:\python学习\fastapi_demo\tests\` | `test_documents.py`：201 / 409 / 422 三个用例 | D10 新建 |
 | `E:\python学习\fastapi_demo\day06_llm.py` | 调用 DeepSeek 的最小客户端 | 已跑通 |
 | `E:\python学习\fastapi_demo\requirements.txt` | 依赖快照 | 已含 httpx |
@@ -199,6 +209,10 @@
 50. **pytest 用例共用真数据库** → 必须 fixture 清理，否则第二次跑就撞唯一索引
 51. **`TestClient` 在进程内直接调 app**，不用起 uvicorn、不占端口，比分端口快得多
 52. **409 是“冲突”不是“请求错”**：重复上传、状态冲突用它；字段校验不过才是 422
+53. **模型没有记忆**：多轮对话是我们把历史 messages 再发一遍，不是模型记住了
+54. **`fetchall()` 必须在 `with conn.cursor()` 块内**，游标一关就取不到结果
+55. **先取历史、再存本轮**，否则问题会在历史里出现两遍
+56. **assistant 的回复也要存**，不存下一轮模型看不到自己说过什么，回答会自相矛盾
 
 ## 七、学习偏好（继续照这个来）
 
@@ -210,10 +224,13 @@
 - 讲新概念配**能跑的例子**，例子输出必须实际跑过
 - 例子分三段标：**【代码】/【命令】/【输出】**
 - **回答要简洁**：概念确认题只答「对/不对」+ 一句补充，别长篇
-- 版本控制相关操作要在终端里自己敲，讲清每条的用途
+- **状态码 / 断言 / 异常都要讲来路**：凡让写 409、422、`assert`、自定义异常，先说清「它是什么、标准里怎么定义、这次为什么选它」，再给代码；只给结论不给理由 = 没教
+- **版本控制相关操作要在终端里自己敲**，讲清每条的用途
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D11。
+> 读 `E:\python学习\PROGRESS.md`，我继续 D12。
+
+D12 开工前先确认：`python -m pytest -q` 3 绿、`/chat` 两轮还能记住名字、装饰器和 `async/await` 补课先做。
 
 D11 开工前先确认：MySQL80 在跑、`python -m pytest -q` 3 个用例全绿、装饰器补课先做完。

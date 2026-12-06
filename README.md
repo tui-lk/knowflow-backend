@@ -27,7 +27,7 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 
 ```
 fastapi_demo/
-├── app.py              # 入口：创建 app、注册异常处理器、收编 4 个 router
+├── app.py              # 入口：创建 app、注册异常处理器、收编 5 个 router
 ├── db.py               # 数据库连接统一入口（autocommit=False + DictCursor）
 ├── core/
 │   ├── config.py       # load_dotenv + DEEPSEEK_KEY + DB_* 配置
@@ -35,24 +35,28 @@ fastapi_demo/
 ├── models/
 │   ├── order.py        # EchoRequest / Order / OrderOut / Item / Cart / CheckOut
 │   ├── ask.py          # AskIn / AskOut
-│   └── document.py     # DocumentIn / DocumentOut
+│   ├── document.py     # DocumentIn / DocumentOut
+│   └── chat.py         # ChatIn / ChatOut（多轮）
 ├── services/
-│   ├── ask_service.py        # ask_deepseek(question) -> str
-│   └── documents_service.py  # 算哈希、查重、插入，重复抛 DocumentDuplicateError
+│   ├── ask_service.py        # ask_chat(messages) 通用 + ask_deepseek 单轮特例
+│   ├── documents_service.py  # 算哈希、查重、插入，重复抛 DocumentDuplicateError
+│   └── chat_service.py       # 查/建会话、回放历史、存本轮问答
 ├── dao/
-│   └── documents_dao.py      # 参数化查询：insert / find_by_id / find_by_hash
+│   ├── documents_dao.py      # 参数化查询：insert / find_by_id / find_by_hash
+│   └── chat_dao.py           # sessions / messages 的四个操作
 ├── routers/
 │   ├── demo.py         # /、/hello、/sum、/echo、/echo2
 │   ├── order.py        # /order、/checkout
 │   ├── ask.py          # /ask
-│   └── documents.py    # /documents
+│   ├── documents.py    # /documents
+│   └── chat.py         # /chat
 ├── tests/
 │   └── test_documents.py     # 201 / 409 / 422 三个用例
 ├── day06_llm.py        # 调用大模型的最小客户端
 └── requirements.txt    # 依赖清单（pip freeze）
 ```
 
-仓库根目录另有：`.env`（本地密钥，不进入仓库）、`sql/`（建表 DDL）、D1–D10 的学习笔记与练习脚本（`01_*.md` ~ `03_*.md`、`day0*_*.py`）。
+仓库根目录另有：`.env`（本地密钥，不进入仓库）、`sql/`（建表 DDL）、D1–D11 的学习笔记与练习脚本（`01_*.md` ~ `03_*.md`、`day0*_*.py`）。
 
 ## 安装与运行
 
@@ -90,6 +94,7 @@ python -m venv .venv
 | POST | `/checkout` | 201 | 嵌套模型（`list[Item]`）与求和示例 |
 | POST | `/ask` | 200 | 调用 DeepSeek 完成问答 |
 | POST | `/documents` | 201 | 上传文档入库；内容重复返回 409 |
+| POST | `/chat` | 200 | 多轮对话；传 `session_id` 续上文，不传则新建会话 |
 
 参数不合格时统一返回 `422`，错误体格式统一为：
 
@@ -131,5 +136,6 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | D8 | 拆分 `main.py`：core / models / services / routers 分层 | 完成 |
 | D9 | MySQL 建库建表、`documents` 表、CRUD、索引与 `EXPLAIN` | 完成 |
 | D10 | DAO 封装、参数化查询、1062 去重转 409、pytest 三个用例 | 完成 |
+| D11 | 多轮对话：`sessions` / `messages` 表、`/chat`、历史回放 | 完成 |
 
-后续按 25 天计划推进：D11–D14 多轮对话与工程化 → D15–D21 RAG 项目。
+后续按 25 天计划推进：D12–D14 Token 控制与工程化 → D15–D21 RAG 项目。
