@@ -1,14 +1,14 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-12-07 00:25
+> 最后更新：2026-12-07 19:00
 
 ## 一、目标与计划
 
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D11 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完（跨到 12-07 00:20）
+- **进度**：D1–D12 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完；D12 于 12-07 白天（含装饰器/async 补课）
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -95,21 +95,31 @@
 6. `models/chat.py` + `routers/chat.py`：`POST /chat`，`session_id` 可空；不存在返回 404
 7. 验收：同一 session 两轮，第二轮答出“你刚才说你叫小林”；不存在的 id 404；消息 4 条按序落库；级联删除生效
 
+### D12（2026-12-07）✅ Token 估算与历史截断
+1. Token 认知：模型按 token 计量（中文约 0.6–1 token/字，英文约 4 字符/token，每条消息另有约 4 控制开销）；精确切分要模型自家 tokenizer，DeepSeek 未公开，工程上**粗估 + 留余量**
+2. `services/token_utils.py`：`estimate_tokens`（按字符数，偏保守）、`estimate_messages`（每条 +4）、`trim_messages`（保留 system，从最老丢，`and kept` 保证至少留一条）
+3. `chat_service.py`：先查问题长度 → 查/建会话 → 取历史 → 拼 → `trim_messages` → 调模型 → 存本轮；`QuestionTooLongError` 带字数
+4. `routers/chat.py`：`QuestionTooLongError` → **413 Payload Too Large**
+5. 设计冲突修正：`ChatIn.question` 去掉 `max_length`（原 500），长度统一由 service 的 `MAX_QUESTION_TOKENS=2000` 管——否则 422 会先拦住，413 永远打不到；`min_length=1` 保留
+6. 验收：多轮记忆正常；3000 字 → 413；空问题 → 422 `string_too_short`；`trim_messages` 62 条→24 条（limit 200）、limit 20 时只剩 system + 问题
+
 ### 欠账补课
 - **`yield` 生成器**（11-30 补）：调用不执行、`next()` 逐段、`StopIteration`、只能消费一次；`countdown`/`stream_text`/`chunks` 三个练习跑通；`sum(生成器表达式)` 同源
+- **装饰器**（12-07 补）：`@deco` ≡ `f = deco(f)`；壳（`wrapper`）定义时不执行、调用时才跑；闭包持有原函数；`*args/**kwargs` 通吃签名；`functools.wraps` 保留 `__name__`/`__doc__`；练习 `day07_decorator.py` 计时装饰器跑通
+- **`async/await`**（12-07 补）：`async def` 调用返回协程对象、不执行；`await` 把控制权交还事件循环；`asyncio.gather` 并发等待（两个 1 秒任务总耗时 1 秒）；同步阻塞调用在 async 里会卡死事件循环——项目改造留到 D13/D14
 - **模块与包**（12-01 补）：`__init__.py`、绝对导入 vs 相对导入、`python -m pkg.模块`、`if __name__ == "__main__"`、直接跑包内模块报 `ImportError: attempted relative import with no known parent package`
 
 ### 已掌握（新增）
-`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构
+`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构 / 装饰器（闭包、`*args/**kwargs`、`functools.wraps`）/ `async/await` 与 `asyncio.gather` / Token 粗估与历史截断 / 413 语义
 
-## 四、D12 从这里开始（2026-12-07）
+## 四、D13 从这里开始（2026-12-08）
 
-- **计划原文**：12/6｜D12：Token、上下文长度、历史消息截断；验收成果：**实现基础 Token 控制**
-- **现状**：`/chat` 已经把完整历史全部发给模型；问 20 轮后 `messages` 会很长，迟早超模型上下文上限（报 400/超长错误），而且每次都要为历史付 token 钱
-- **开工前确认**：`python -m pytest -q` 3 绿、`/chat` 两轮还能记住名字（拿 D11 的验法快速回归）
-- **D12 预计产出**：估算 token 的函数（先用 `len(text)` 的粗略算法即可，能说清误差来源）；`messages` 截断策略（保留 system + 最近 N 轮 / 最近 N 字符）；超长时的提示或自动裁剪
-- **验收**：构造一个长历史（比如 30 轮），确认发给模型的 messages 长度被控制住，且最近两轮不被截掉；能说出“为什么优先丢中间、不丢开头和结尾”
-- **欠账提醒**：**装饰器原理（已过期）**、**`async/await`（D12 前，今天必须补）**
+- **计划原文**：12/7｜D13：统一响应格式、异常处理、日志、接口测试；验收成果：**接口出错时也有规范响应**
+- **现状**：错误响应有三套并存——422 自定义 `{"ok":false,...}`、409/404/413 是 FastAPI 默认 `{"detail":...}`、未捕获异常是 500 纯文本；日志全靠 `print`
+- **开工前确认**：`python -m pytest -q` 3 绿、`/chat` 两轮记忆正常、`/documents` 409 与 `/chat` 413 都能复现
+- **D13 预计产出**：统一错误响应结构（`ok / code / msg / errors`）；全局异常处理器（404/409/413/500 都走同一格式）；请求日志中间件（方法、路径、状态码、耗时，用装饰器或 middleware）；补 `tests/test_chat.py`
+- **验收**：故意触发 404/409/413/500 各一次，返回体结构完全一致；日志里能看到每条请求的耗时
+- **欠账提醒**：无硬欠账；`async/await` 的**代码改造**（路由/service 改 async + `httpx.AsyncClient`）排在 D14 一起做
 
 ### 欠账清单（到点我来提，不靠你记）
 
@@ -117,8 +127,8 @@
 |---|---|---|---|
 | ~~`yield` 生成器~~ | 已补（11-30） | ✅ | 流式输出要用 |
 | ~~模块与包~~ | 已补（12-01） | ✅ | D8 分层要用 |
-| **装饰器原理** | 只会用 `@app.get`、`@app.exception_handler`，不知内部 | **D11 开工先补（已过期）** | D13 加日志/计时装饰器、面试常问 |
-| **`async/await`** | 完全没碰 | **D12 前** | 面试问「为什么 FastAPI 用 async」；`/ask` 里同步 httpx 会阻塞线程 |
+| ~~装饰器原理~~ | 已补（12-07）：`day07_decorator.py` 计时装饰器跑通 | ✅ | D13 加日志/计时装饰器、面试常问 |
+| ~~`async/await`~~ | 已补概念（12-07）；代码改造排 D14 | ✅ | 面试问「为什么 FastAPI 用 async」 |
 | ~~测试（pytest）~~ | 已补（12-05）：`tests/test_documents.py` 3 个用例 | ✅ | 后面数据库/检索靠手点会漏；面试必问「怎么测试的」 |
 
 ### 其他遗留（不影响进度）
@@ -140,6 +150,7 @@
 | `E:\python学习\day03_paths.py` / `day03_encoding.py` | 路径 / 编码实验 | 已跑通 |
 | `E:\python学习\day06_yield.py` | `yield` 三个练习 | 已跑通 |
 | `E:\python学习\day06_httpx.py` | httpx 请求本地服务三例 | 已跑通 |
+| `E:\python学习\day07_decorator.py` | 计时装饰器练习（wraps + args/kwargs + perf_counter） | 已跑通 |
 | `E:\python学习\pkg_demo\` + `pkg_demo_main.py` | 包与模块练习 | 已跑通，已提交 |
 | `E:\python学习\fastapi_demo\app.py` | 17 行：创建 app、注册异常处理器、include_router×5 | D8 拆完，D10/D11 加路由 |
 | `E:\python学习\fastapi_demo\core\` | `config.py`（load_dotenv + DEEPSEEK_KEY + DB_* 五项）、`exceptions.py`（loc_to_str + 422 handler） | D8 建，D9 加了 DB 配置 |
@@ -148,7 +159,7 @@
 | `E:\python学习\sql\01_documents.sql` | `documents` 建表 DDL（含唯一索引 + idx_title） | D9 新建 |
 | `E:\python学习\sql\02_sessions_messages.sql` | `sessions` / `messages` 建表 DDL（外键 + 级联 + 复合索引） | D11 新建 |
 | `E:\python学习\fastapi_demo\models\` | `order.py`、`ask.py`、`document.py`、`chat.py`（ChatIn / ChatOut） | D8/D10/D11 |
-| `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chat_service` | D8/D10/D11 |
+| `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chat_service`、`token_utils`（估算 + 截断） | D8/D10/D11/D12 |
 | `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`；`chat_dao.py`（会话 + 消息四个函数） | D10/D11 |
 | `E:\python学习\fastapi_demo\routers\` | `demo` / `order` / `ask` / `documents` / `chat` 五个 `APIRouter` | D8/D10/D11 |
 | `E:\python学习\fastapi_demo\tests\` | `test_documents.py`：201 / 409 / 422 三个用例 | D10 新建 |
@@ -213,6 +224,10 @@
 54. **`fetchall()` 必须在 `with conn.cursor()` 块内**，游标一关就取不到结果
 55. **先取历史、再存本轮**，否则问题会在历史里出现两遍
 56. **assistant 的回复也要存**，不存下一轮模型看不到自己说过什么，回答会自相矛盾
+57. **Token 是估算的**：按字符数会高估英文、贴近中文；精确切分要用模型自家 tokenizer，估不准时宁可高估
+58. **两个长度上限会打架**：schema 的 `max_length` 会先拦成 422，service 的 `MAX_QUESTION_TOKENS` 永远到不了；长度只放一处
+59. **422 是格式错，413 是内容太大**：空字符串 → 422；3000 字 → 413
+60. **`trim_messages` 的 `and kept`**：保证至少留一条，宁可超软预算也不能让模型收不到问题
 
 ## 七、学习偏好（继续照这个来）
 
@@ -225,12 +240,16 @@
 - 例子分三段标：**【代码】/【命令】/【输出】**
 - **回答要简洁**：概念确认题只答「对/不对」+ 一句补充，别长篇
 - **状态码 / 断言 / 异常都要讲来路**：凡让写 409、422、`assert`、自定义异常，先说清「它是什么、标准里怎么定义、这次为什么选它」，再给代码；只给结论不给理由 = 没教
+- **讲法固定**：先类比（生活里对应什么）→ 再具体例子（输入/输出）→ 完整代码（含 import、上下文）→ 相关坑与边界。不写“显然/就是/直接”
+- **每段代码前标「前提」**：假设了什么（数据类型、约定、我编的演示值），不让人猜；演示里编的名字（如 `work`）必须说明是假的
+- **改实现要先问**：用户已经理解过的版本，不要擅自替换；要换先说明理由
+- **不要先跑代码再贴**：先给代码，用户说跑才跑
 - **版本控制相关操作要在终端里自己敲**，讲清每条的用途
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D12。
+> 读 `E:\python学习\PROGRESS.md`，我继续 D13。
 
-D12 开工前先确认：`python -m pytest -q` 3 绿、`/chat` 两轮还能记住名字、装饰器和 `async/await` 补课先做。
+D13 开工前先确认：`python -m pytest -q` 3 绿、`/chat` 记忆正常、`/documents` 409 与 `/chat` 413 可复现。
 
 D11 开工前先确认：MySQL80 在跑、`python -m pytest -q` 3 个用例全绿、装饰器补课先做完。

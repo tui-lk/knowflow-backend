@@ -40,7 +40,8 @@ fastapi_demo/
 ├── services/
 │   ├── ask_service.py        # ask_chat(messages) 通用 + ask_deepseek 单轮特例
 │   ├── documents_service.py  # 算哈希、查重、插入，重复抛 DocumentDuplicateError
-│   └── chat_service.py       # 查/建会话、回放历史、存本轮问答
+│   ├── chat_service.py       # 查/建会话、回放历史、存本轮问答
+│   └── token_utils.py        # token 粗估与历史截断（trim_messages）
 ├── dao/
 │   ├── documents_dao.py      # 参数化查询：insert / find_by_id / find_by_hash
 │   └── chat_dao.py           # sessions / messages 的四个操作
@@ -56,7 +57,7 @@ fastapi_demo/
 └── requirements.txt    # 依赖清单（pip freeze）
 ```
 
-仓库根目录另有：`.env`（本地密钥，不进入仓库）、`sql/`（建表 DDL）、D1–D11 的学习笔记与练习脚本（`01_*.md` ~ `03_*.md`、`day0*_*.py`）。
+仓库根目录另有：`.env`（本地密钥，不进入仓库）、`sql/`（建表 DDL）、D1–D12 的学习笔记与练习脚本（`01_*.md` ~ `03_*.md`、`day0*_*.py`）。
 
 ## 安装与运行
 
@@ -94,7 +95,7 @@ python -m venv .venv
 | POST | `/checkout` | 201 | 嵌套模型（`list[Item]`）与求和示例 |
 | POST | `/ask` | 200 | 调用 DeepSeek 完成问答 |
 | POST | `/documents` | 201 | 上传文档入库；内容重复返回 409 |
-| POST | `/chat` | 200 | 多轮对话；传 `session_id` 续上文，不传则新建会话 |
+| POST | `/chat` | 200 | 多轮对话；传 `session_id` 续上文，不传则新建会话；问题超长返回 413 |
 
 参数不合格时统一返回 `422`，错误体格式统一为：
 
@@ -137,5 +138,6 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | D9 | MySQL 建库建表、`documents` 表、CRUD、索引与 `EXPLAIN` | 完成 |
 | D10 | DAO 封装、参数化查询、1062 去重转 409、pytest 三个用例 | 完成 |
 | D11 | 多轮对话：`sessions` / `messages` 表、`/chat`、历史回放 | 完成 |
+| D12 | Token 粗估、历史截断、超长问题 413 | 完成 |
 
-后续按 25 天计划推进：D12–D14 Token 控制与工程化 → D15–D21 RAG 项目。
+后续按 25 天计划推进：D13–D14 统一响应与工程化 → D15–D21 RAG 项目。

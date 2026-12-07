@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 class ChatIn(BaseModel):
     session_id: int | None = None
-    question: str = Field(min_length=1, max_length=500)
+    question: str = Field(min_length=1)
 
 
 class ChatOut(BaseModel):
