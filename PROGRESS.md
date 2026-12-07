@@ -1,14 +1,14 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-12-07 19:00
+> 最后更新：2026-12-07 23:20
 
 ## 一、目标与计划
 
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D12 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完；D12 于 12-07 白天（含装饰器/async 补课）
+- **进度**：D1–D13 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完；D12 于 12-07 白天（含装饰器/async 补课）；D13 于 12-07 晚完成（统一错误响应 + 日志 + 接口测试）
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -103,6 +103,19 @@
 5. 设计冲突修正：`ChatIn.question` 去掉 `max_length`（原 500），长度统一由 service 的 `MAX_QUESTION_TOKENS=2000` 管——否则 422 会先拦住，413 永远打不到；`min_length=1` 保留
 6. 验收：多轮记忆正常；3000 字 → 413；空问题 → 422 `string_too_short`；`trim_messages` 62 条→24 条（limit 200）、limit 20 时只剩 system + 问题
 
+### D13（2026-12-07）✅ 统一错误响应、请求日志、接口测试
+1. 统一错误体：`{"ok": false, "code": ..., "msg": ..., "errors": [...]}`，`ok` 恒 `false`、`errors` 恒数组（无明细给 `[]`）；`core/errors.py` 的 `error_response()` 是唯一出口，路由不再手搓 `JSONResponse`
+2. `code` 与 `msg` 分工：`code` 给程序分支（按 HTTP 语义分组：`VALIDATION_ERROR` / `NOT_FOUND` / `CONFLICT` / `PAYLOAD_TOO_LARGE` / `INTERNAL_ERROR`），`msg` 给人读、可随时改文案
+3. 接管 `HTTPException`：`app.add_exception_handler(StarletteHTTPException, on_http_exception)` 顶掉默认的 `{"detail": ...}`；**必须注册在 Starlette 的父类上**——框架自己对未知路径抛的是父类，注册子类兜不住；`detail` 原样当 `msg`
+4. 兜底 500：注册 `Exception` 处理器，`msg` 写死“服务器内部错误”，`str(exc)` 只进日志；异常信息常带路径/SQL/连接串，回给客户端等于递情报
+5. 请求日志中间件（`core/logging.py`）：`log_requests(request, call_next)` 记 `方法 路径 -> 状态码 | 耗时`；`perf_counter` 计时，日志写在 `finally` 里（成功失败都记）；`status_code` 初值给 500，因为 `call_next` 抛异常时走不到赋值那行
+6. `finally` 里**绝对不能 `return`**：会把异常吞掉，客户端拿到 200、错误凭空消失
+7. `logging` 与 `print` 的区别：有级别（INFO/WARNING/ERROR）、有来源（logger 名）、有时间；`logging.basicConfig()` 全局配一次
+8. 测试：`tests/test_chat.py` 四个用例（404 / 422 / 413 / 500）；前三个都在调模型之前返回，**不联网、不花钱、不写库**；500 用 `monkeypatch.setattr("routers.chat.chat", boom)` 换掉模块里的名字，再 `TestClient(app, raise_server_exceptions=False)` 才拿得到 500
+9. 踩坑：uvicorn 默认**不热重载**，改完代码不重启，`/docs` 还是旧响应；`/docs` 本身是打开时的快照，要刷新
+10. 验收：`/nope`（未知路径）与 session 不存在都 404、重复上传 409、超长 413、`/debug/boom` 500，四类返回体结构完全一致；终端日志带状态码和 ms 耗时；`pytest -q` **7 绿**
+
+
 ### 欠账补课
 - **`yield` 生成器**（11-30 补）：调用不执行、`next()` 逐段、`StopIteration`、只能消费一次；`countdown`/`stream_text`/`chunks` 三个练习跑通；`sum(生成器表达式)` 同源
 - **装饰器**（12-07 补）：`@deco` ≡ `f = deco(f)`；壳（`wrapper`）定义时不执行、调用时才跑；闭包持有原函数；`*args/**kwargs` 通吃签名；`functools.wraps` 保留 `__name__`/`__doc__`；练习 `day07_decorator.py` 计时装饰器跑通
@@ -110,16 +123,17 @@
 - **模块与包**（12-01 补）：`__init__.py`、绝对导入 vs 相对导入、`python -m pkg.模块`、`if __name__ == "__main__"`、直接跑包内模块报 `ImportError: attempted relative import with no known parent package`
 
 ### 已掌握（新增）
-`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构 / 装饰器（闭包、`*args/**kwargs`、`functools.wraps`）/ `async/await` 与 `asyncio.gather` / Token 粗估与历史截断 / 413 语义
+`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构 / 装饰器（闭包、`*args/**kwargs`、`functools.wraps`）/ `async/await` 与 `asyncio.gather` / Token 粗估与历史截断 / 413 语义 / 统一错误响应（`ok/code/msg/errors`）/ 全局异常处理器（注册在 Starlette 父类才兜得住框架 404）/ 兜底 500 且细节不回给客户端 / 请求日志中间件 / `logging` 级别与 `basicConfig` / `monkeypatch` / `raise_server_exceptions=False`
 
-## 四、D13 从这里开始（2026-12-08）
+## 四、D14 从这里开始（2026-12-09）
 
-- **计划原文**：12/7｜D13：统一响应格式、异常处理、日志、接口测试；验收成果：**接口出错时也有规范响应**
-- **现状**：错误响应有三套并存——422 自定义 `{"ok":false,...}`、409/404/413 是 FastAPI 默认 `{"detail":...}`、未捕获异常是 500 纯文本；日志全靠 `print`
-- **开工前确认**：`python -m pytest -q` 3 绿、`/chat` 两轮记忆正常、`/documents` 409 与 `/chat` 413 都能复现
-- **D13 预计产出**：统一错误响应结构（`ok / code / msg / errors`）；全局异常处理器（404/409/413/500 都走同一格式）；请求日志中间件（方法、路径、状态码、耗时，用装饰器或 middleware）；补 `tests/test_chat.py`
-- **验收**：故意触发 404/409/413/500 各一次，返回体结构完全一致；日志里能看到每条请求的耗时
-- **欠账提醒**：无硬欠账；`async/await` 的**代码改造**（路由/service 改 async + `httpx.AsyncClient`）排在 D14 一起做
+- **阶段**：第三阶段（12/9–12/15）RAG + 项目完善，D14 是这一天的第一件事
+- **计划原文（阶段三目标）**：完成 KnowFlow——AI 企业知识库问答系统，形成可运行、可演示、可讲解的项目
+- **D14 第一件事**：`async/await` 的**代码改造**（12-07 只补了概念）——路由改 `async def`；`ask_service` 从 `httpx.post` 换成 `httpx.AsyncClient`（配 `async with`）；**pymysql 是同步库，不能直接塞进 async 函数**，要么该 service 保持 `def`（FastAPI 会自动丢线程池），要么显式 `run_in_threadpool`
+- **为什么先做这个**：面试必问“为什么 FastAPI 用 async”；而且同步 HTTP 调用在 async 路由里会卡死事件循环——D15 之后 RAG 要串好几次网络/计算调用，现在不改，后面更贵
+- **验收**：`/chat` 并发打两个请求，总耗时接近单个（不是两倍）；`pytest -q` 仍 7 绿；`/docs` 接口行为不变
+- **之后**：D15 起 RAG（文本切片 → Embedding → TopK 检索 → 拼 Prompt），文档上传接口复用 D10 的 `/documents`
+- **欠账提醒**：无硬欠账；`docs` 里 409/413/500 仍显示 *Undocumented*（可选：给路由加 `responses=` 声明，不阻塞进度）
 
 ### 欠账清单（到点我来提，不靠你记）
 
@@ -129,13 +143,14 @@
 | ~~模块与包~~ | 已补（12-01） | ✅ | D8 分层要用 |
 | ~~装饰器原理~~ | 已补（12-07）：`day07_decorator.py` 计时装饰器跑通 | ✅ | D13 加日志/计时装饰器、面试常问 |
 | ~~`async/await`~~ | 已补概念（12-07）；代码改造排 D14 | ✅ | 面试问「为什么 FastAPI 用 async」 |
-| ~~测试（pytest）~~ | 已补（12-05）：`tests/test_documents.py` 3 个用例 | ✅ | 后面数据库/检索靠手点会漏；面试必问「怎么测试的」 |
+| ~~测试（pytest）~~ | 已补（12-05 / 12-07）：`test_documents.py` 3 个 + `test_chat.py` 4 个，共 7 个用例 | ✅ | 后面数据库/检索靠手点会漏；面试必问「怎么测试的」 |
 
 ### 其他遗留（不影响进度）
 1. `textstat.py` 的 `main` 有两份重复逻辑，可合并（一直没做）
 2. ~~`app.py` 里 `"internal_code": "SECRET-42"`~~ 已删（12-03）
-3. 8000 端口（PID 30156）和 8001 端口（PID 36568）还各挂着一个旧进程，D9 开工前清掉，只留自己起的那一个
+3. ~~8000/8001 的旧 uvicorn 进程~~ 已清理（12-07 确认无监听）；以后只起自己验证用的临时端口，测完关掉
 4. `fastapi_demo/day06_llm.py` 是最小客户端脚本，可考虑移进 `scripts/`
+5. git 现在走本地代理 `http://127.0.0.1:7897`（全局 `.gitconfig`）；直连 GitHub 会 `Connection was reset`
 
 ## 五、笔记文件
 
@@ -144,7 +159,7 @@
 | `E:\python学习\01_基础语法.md` | 变量/类型、字符串、列表、字典、条件、循环 | 已学完，待复习 |
 | `E:\python学习\02_函数与文件.md` | 函数、文件读写、异常、模块 | 已学完 |
 | `E:\python学习\03_命令行与数据格式.md` | `sys.argv`、lambda/sorted、JSON、异常进阶、pathlib 与编码 | 全册学完 |
-| `E:\python学习\README.md` | 项目说明（GitHub 首页展示） | v0.1 已发布；D8 后目录结构待更新 |
+| `E:\python学习\README.md` | 项目说明（GitHub 首页展示） | 已更新到 D13（统一错误格式表/目录树/进度） |
 | `E:\python学习\textstat.py` | D2 验收作品 + `--json` | 可用 |
 | `E:\python学习\day02_practice.py` / `day03_practice.py` | 练习 | 已跑通 |
 | `E:\python学习\day03_paths.py` / `day03_encoding.py` | 路径 / 编码实验 | 已跑通 |
@@ -152,8 +167,8 @@
 | `E:\python学习\day06_httpx.py` | httpx 请求本地服务三例 | 已跑通 |
 | `E:\python学习\day07_decorator.py` | 计时装饰器练习（wraps + args/kwargs + perf_counter） | 已跑通 |
 | `E:\python学习\pkg_demo\` + `pkg_demo_main.py` | 包与模块练习 | 已跑通，已提交 |
-| `E:\python学习\fastapi_demo\app.py` | 17 行：创建 app、注册异常处理器、include_router×5 | D8 拆完，D10/D11 加路由 |
-| `E:\python学习\fastapi_demo\core\` | `config.py`（load_dotenv + DEEPSEEK_KEY + DB_* 五项）、`exceptions.py`（loc_to_str + 422 handler） | D8 建，D9 加了 DB 配置 |
+| `E:\python学习\fastapi_demo\app.py` | 21 行：创建 app、注册 3 个异常处理器 + 日志中间件、include_router×5 | D8 拆完，D13 加中间件与处理器 |
+| `E:\python学习\fastapi_demo\core\` | `config.py`（load_dotenv + DEEPSEEK_KEY + DB_* 五项）、`errors.py`（error_response 统一出口）、`exceptions.py`（loc_to_str + 422/HTTPException/500 三个 handler）、`logging.py`（basicConfig + 请求日志中间件） | D8 建，D9 加 DB 配置，D13 加 errors/logging |
 | `E:\python学习\fastapi_demo\db.py` | `get_connection()`：autocommit=False + DictCursor | D10 新建 |
 | `E:\python学习\fastapi_demo\db_test.py` | 连库探针：打印 VERSION/DATABASE/USER | D9 新建，可删 |
 | `E:\python学习\sql\01_documents.sql` | `documents` 建表 DDL（含唯一索引 + idx_title） | D9 新建 |
@@ -162,7 +177,7 @@
 | `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chat_service`、`token_utils`（估算 + 截断） | D8/D10/D11/D12 |
 | `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`；`chat_dao.py`（会话 + 消息四个函数） | D10/D11 |
 | `E:\python学习\fastapi_demo\routers\` | `demo` / `order` / `ask` / `documents` / `chat` 五个 `APIRouter` | D8/D10/D11 |
-| `E:\python学习\fastapi_demo\tests\` | `test_documents.py`：201 / 409 / 422 三个用例 | D10 新建 |
+| `E:\python学习\fastapi_demo\tests\` | `test_documents.py`：201 / 409 / 422；`test_chat.py`：404 / 422 / 413 / 500（共 7 个用例） | D10 建，D13 加 test_chat |
 | `E:\python学习\fastapi_demo\day06_llm.py` | 调用 DeepSeek 的最小客户端 | 已跑通 |
 | `E:\python学习\fastapi_demo\requirements.txt` | 依赖快照 | 已含 httpx |
 
@@ -228,6 +243,11 @@
 58. **两个长度上限会打架**：schema 的 `max_length` 会先拦成 422，service 的 `MAX_QUESTION_TOKENS` 永远到不了；长度只放一处
 59. **422 是格式错，413 是内容太大**：空字符串 → 422；3000 字 → 413
 60. **`trim_messages` 的 `and kept`**：保证至少留一条，宁可超软预算也不能让模型收不到问题
+61. **uvicorn 默认不热重载**：改完代码不重启，`/docs` 里还是旧响应；开发期启动要加 `--reload`
+62. **兜底 500 注册在 `Exception` 上；框架自己的 404 要注册在 Starlette 的 `HTTPException` 父类上**——注册 FastAPI 那个子类兜不住未知路径
+63. **`finally` 里 `return` 会把异常吞掉** → 客户端拿到 200，错误凭空消失
+64. **`TestClient` 默认 `raise_server_exceptions=True`**，会把服务端异常重新抛给测试代码 → 测 500 必须 `TestClient(app, raise_server_exceptions=False)`
+65. **500 的 `msg` 不能带 `str(exc)`** → 泄露路径/SQL/连接串；细节只进日志
 
 ## 七、学习偏好（继续照这个来）
 
@@ -248,8 +268,8 @@
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D13。
+> 读 `E:\python学习\PROGRESS.md`，我继续 D14。
 
-D13 开工前先确认：`python -m pytest -q` 3 绿、`/chat` 记忆正常、`/documents` 409 与 `/chat` 413 可复现。
+**当前状态（2026-12-07 23:20）**：D1–D13 完成；`python -m pytest -q` **7 绿**（3 个 documents + 4 个 chat）；验证服务起的临时端口是 **8022**，如果还开着记得 `Ctrl+C` 关掉；最新 commit 见 `git log -1`。
 
-D11 开工前先确认：MySQL80 在跑、`python -m pytest -q` 3 个用例全绿、装饰器补课先做完。
+D14 开工前先确认：`pytest -q` 7 绿、`/chat` 多轮记忆正常（要开梯子）。

@@ -8,8 +8,8 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 
 一个练习 Python 后端与大模型应用开发的仓库：
 
-- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应格式、调用 DeepSeek 完成问答、按 core / models / services / routers 分层、MySQL `documents` 表与 DAO 层（参数化查询、按内容哈希去重）、pytest 接口测试
-- **计划中**：多轮对话、MySQL 持久化、文档切片与向量检索（KnowFlow v1.0）
+- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应（`ok/code/msg/errors` 四段式，404/409/413/500 同一格式）、请求日志中间件（方法 / 路径 / 状态码 / 耗时）、调用 DeepSeek 完成问答、多轮对话与会话持久化（MySQL）、按 core / models / services / routers 分层、`documents` 表与 DAO 层（参数化查询、按内容哈希去重）、Token 粗估与历史截断、pytest 接口测试
+- **计划中**：文档切片与向量检索、基于检索结果生成回答（KnowFlow v1.0）
 
 ## 技术栈
 
@@ -27,11 +27,13 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 
 ```
 fastapi_demo/
-├── app.py              # 入口：创建 app、注册异常处理器、收编 5 个 router
+├── app.py              # 入口：创建 app、注册异常处理器与中间件、收编 5 个 router
 ├── db.py               # 数据库连接统一入口（autocommit=False + DictCursor）
 ├── core/
 │   ├── config.py       # load_dotenv + DEEPSEEK_KEY + DB_* 配置
-│   └── exceptions.py   # loc_to_str + 统一 422 处理器
+│   ├── errors.py       # 统一错误响应构造函数（ok/code/msg/errors）
+│   ├── exceptions.py   # 422 / HTTPException / 兜底 500 三个处理器
+│   └── logging.py      # 日志配置 + 请求日志中间件
 ├── models/
 │   ├── order.py        # EchoRequest / Order / OrderOut / Item / Cart / CheckOut
 │   ├── ask.py          # AskIn / AskOut
@@ -52,7 +54,8 @@ fastapi_demo/
 │   ├── documents.py    # /documents
 │   └── chat.py         # /chat
 ├── tests/
-│   └── test_documents.py     # 201 / 409 / 422 三个用例
+│   ├── test_documents.py     # 201 / 409 / 422 三个用例
+│   └── test_chat.py          # 404 / 422 / 413 / 500 四个用例
 ├── day06_llm.py        # 调用大模型的最小客户端
 └── requirements.txt    # 依赖清单（pip freeze）
 ```
@@ -97,15 +100,26 @@ python -m venv .venv
 | POST | `/documents` | 201 | 上传文档入库；内容重复返回 409 |
 | POST | `/chat` | 200 | 多轮对话；传 `session_id` 续上文，不传则新建会话；问题超长返回 413 |
 
-参数不合格时统一返回 `422`，错误体格式统一为：
+出错时所有接口返回同一套格式，404 / 409 / 413 / 422 / 500 都一样：
 
 ```json
 {
   "ok": false,
-  "msg": "参数校验失败",
-  "errors": [{"field": "items[1].price", "type": "greater_than", "reason": "Input should be greater than 0"}]
+  "code": "CONFLICT",
+  "msg": "文档已存在，id=20",
+  "errors": []
 }
 ```
+
+| 状态码 | `code` | 场景 |
+|---|---|---|
+| 422 | `VALIDATION_ERROR` | 参数校验失败，`errors` 里带字段明细 |
+| 404 | `NOT_FOUND` | 资源不存在（含访问未知路径） |
+| 409 | `CONFLICT` | 重复上传等状态冲突 |
+| 413 | `PAYLOAD_TOO_LARGE` | 问题超长 |
+| 500 | `INTERNAL_ERROR` | 未捕获异常；细节只进日志，不回给客户端 |
+
+`ok` 恒为 `false`，`errors` 恒为数组（没有字段明细时是 `[]`）。
 
 ## 示例
 
@@ -139,5 +153,6 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | D10 | DAO 封装、参数化查询、1062 去重转 409、pytest 三个用例 | 完成 |
 | D11 | 多轮对话：`sessions` / `messages` 表、`/chat`、历史回放 | 完成 |
 | D12 | Token 粗估、历史截断、超长问题 413 | 完成 |
+| D13 | 统一错误响应、全局异常处理器（404/409/413/500）、请求日志中间件、`test_chat.py` | 完成 |
 
-后续按 25 天计划推进：D13–D14 统一响应与工程化 → D15–D21 RAG 项目。
+后续：D14 `async` 改造（路由改 `async def` + `httpx.AsyncClient`）→ D15 起进入 RAG（切片 → Embedding → TopK → 拼 Prompt）。

@@ -46,7 +46,9 @@ def test_duplicate_returns_409():
     assert client.post("/documents", json=body).status_code == 201
     r = client.post("/documents", json=body)
     assert r.status_code == 409
-    assert "已存在" in r.json()["detail"]
+    data = r.json()
+    assert data["code"] == "CONFLICT"
+    assert "已存在" in data["msg"]
 
 
 def test_invalid_title_returns_422():
