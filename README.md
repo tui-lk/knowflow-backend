@@ -154,5 +154,6 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | D11 | 多轮对话：`sessions` / `messages` 表、`/chat`、历史回放 | 完成 |
 | D12 | Token 粗估、历史截断、超长问题 413 | 完成 |
 | D13 | 统一错误响应、全局异常处理器（404/409/413/500）、请求日志中间件、`test_chat.py` | 完成 |
+| D14 | 全链路 async 改造（`httpx.AsyncClient`、`run_in_threadpool`）、并发验证 | 完成 |
 
-后续：D14 `async` 改造（路由改 `async def` + `httpx.AsyncClient`）→ D15 起进入 RAG（切片 → Embedding → TopK → 拼 Prompt）。
+后续：D15 起进入 RAG（切片 → Embedding → TopK → 拼 Prompt）。
