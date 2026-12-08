@@ -15,3 +15,7 @@ class DocumentOut(BaseModel):
     title: str
     status: str
     created_at: datetime
+
+class ChunkOut(BaseModel):
+    doc_id: int
+    count: int

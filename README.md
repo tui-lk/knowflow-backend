@@ -8,8 +8,8 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 
 一个练习 Python 后端与大模型应用开发的仓库：
 
-- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应（`ok/code/msg/errors` 四段式，404/409/413/500 同一格式）、请求日志中间件（方法 / 路径 / 状态码 / 耗时）、调用 DeepSeek 完成问答、多轮对话与会话持久化（MySQL）、按 core / models / services / routers 分层、`documents` 表与 DAO 层（参数化查询、按内容哈希去重）、Token 粗估与历史截断、pytest 接口测试
-- **计划中**：文档切片与向量检索、基于检索结果生成回答（KnowFlow v1.0）
+- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应（`ok/code/msg/errors` 四段式，404/409/413/500 同一格式）、请求日志中间件（方法 / 路径 / 状态码 / 耗时）、调用 DeepSeek 完成问答（全异步）、多轮对话与会话持久化（MySQL）、文本切片（按句打包、相邻重叠 50 字）与 `chunks` 落库、按 core / models / services / routers 分层、`documents` 表与 DAO 层（参数化查询、按内容哈希去重）、Token 粗估与历史截断、pytest 测试（函数级 + 接口级）
+- **计划中**：文档向量化与 TopK 检索、基于检索结果生成回答（KnowFlow v1.0）
 
 ## 技术栈
 
@@ -42,10 +42,12 @@ fastapi_demo/
 ├── services/
 │   ├── ask_service.py        # ask_chat(messages) 通用 + ask_deepseek 单轮特例
 │   ├── documents_service.py  # 算哈希、查重、插入，重复抛 DocumentDuplicateError
+│   ├── chunk_service.py      # split_text 切片 + chunk_document 读文档切分落库
 │   ├── chat_service.py       # 查/建会话、回放历史、存本轮问答
 │   └── token_utils.py        # token 粗估与历史截断（trim_messages）
 ├── dao/
 │   ├── documents_dao.py      # 参数化查询：insert / find_by_id / find_by_hash
+│   ├── chunks_dao.py         # replace_chunks（同事务删+插）/ list_by_doc
 │   └── chat_dao.py           # sessions / messages 的四个操作
 ├── routers/
 │   ├── demo.py         # /、/hello、/sum、/echo、/echo2
@@ -55,7 +57,9 @@ fastapi_demo/
 │   └── chat.py         # /chat
 ├── tests/
 │   ├── test_documents.py     # 201 / 409 / 422 三个用例
-│   └── test_chat.py          # 404 / 422 / 413 / 500 四个用例
+│   ├── test_chat.py          # 404 / 422 / 413 / 500 四个用例
+│   ├── test_chunk.py         # 切片函数 6 个用例（纯函数，不碰库）
+│   └── test_chunks_api.py    # 切片接口 200 / 404 / 幂等 三个用例
 ├── day06_llm.py        # 调用大模型的最小客户端
 └── requirements.txt    # 依赖清单（pip freeze）
 ```
@@ -98,6 +102,7 @@ python -m venv .venv
 | POST | `/checkout` | 201 | 嵌套模型（`list[Item]`）与求和示例 |
 | POST | `/ask` | 200 | 调用 DeepSeek 完成问答 |
 | POST | `/documents` | 201 | 上传文档入库；内容重复返回 409 |
+| POST | `/documents/{id}/chunks` | 200 | 对已入库文档切片并落库；重复调用幂等，文档不存在 404 |
 | POST | `/chat` | 200 | 多轮对话；传 `session_id` 续上文，不传则新建会话；问题超长返回 413 |
 
 出错时所有接口返回同一套格式，404 / 409 / 413 / 422 / 500 都一样：
@@ -155,5 +160,6 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | D12 | Token 粗估、历史截断、超长问题 413 | 完成 |
 | D13 | 统一错误响应、全局异常处理器（404/409/413/500）、请求日志中间件、`test_chat.py` | 完成 |
 | D14 | 全链路 async 改造（`httpx.AsyncClient`、`run_in_threadpool`）、并发验证 | 完成 |
+| D15 | 文本切片：`chunks` 表（外键级联 + `UNIQUE(doc_id, idx)`）、`split_text`、`/documents/{id}/chunks` | 完成 |
 
-后续：D15 起进入 RAG（切片 → Embedding → TopK → 拼 Prompt）。
+后续：D16 文档向量化（Embedding）→ D17 TopK 检索 → D18 拼 Prompt 生成回答。

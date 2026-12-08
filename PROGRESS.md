@@ -8,7 +8,7 @@
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D13 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完；D12 于 12-07 白天（含装饰器/async 补课）；D13 于 12-07 晚完成（统一错误响应 + 日志 + 接口测试）；D14 于 12-08 下午完成（async 改造 + 并发验证）
+- **进度**：D1–D13 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完；D12 于 12-07 白天（含装饰器/async 补课）；D13 于 12-07 晚完成（统一错误响应 + 日志 + 接口测试）；D14 于 12-08 下午完成（async 改造 + 并发验证）；D15 于 12-08 晚完成（chunks 表 + 切片 + 接口）
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -128,6 +128,17 @@
 7. 验收：`pytest -q` 7 绿；`/ask` 与 `/chat` 两轮真实调用正常；`day14_concurrency.py` 三并发全 200
 
 
+### D15（2026-12-08）✅ 文本切片与 chunks 落库
+1. `chunks` 表：`id / doc_id / idx / content / created_at`；`UNIQUE(doc_id, idx)` 一次管三件事——序号唯一、按文档有序取、当 `doc_id` 的最左前缀索引；`ON DELETE CASCADE` 删文档清片段；外键类型必须和 `documents.id` 完全一致
+2. 取舍：`embedding` 列**故意现在不加**——维度要等 D16 选完模型才知道，先加就是猜
+3. 切片：按句末标点切（`(?<=[。！？!?；;\n])` 零宽断言，标点留在前一段）→ 贪心装桶到 `chunk_size - overlap` → 再给每片加前一片末尾 `overlap` 字作前缀，保证最终每片 ≤ 400
+4. 两阶段实现：先打包再加重叠，重叠逻辑集中一处；`_pack` 遇到超长无标点句先硬切
+5. 事务：`replace_chunks` 把「删旧 + 插新」放在**同一连接、同一次 commit**；拆成两个函数就成了两个事务，中途失败会留半套片段
+6. 接口 `POST /documents/{id}/chunks`：`async def` + `await run_in_threadpool(chunk_document, doc_id)`，因为 service 里全是同步 pymysql
+7. 验证脚本 `day15_verify_chunk.py`：上传 → 切 → 再切 → 查库 → 删文档，5 行 PASS；实测 5 片、343–389 字、重叠正好 50、幂等、级联清空全过
+8. 测试分层：`test_chunk.py` 6 个**函数级**用例（纯函数，不碰库）+ `test_chunks_api.py` 3 个**接口级**用例（要库）；全库 **16 绿**
+9. 踩坑：全部集中在 PowerShell 5.1 环境（见易错 68–71）
+
 ### 欠账补课
 - **`yield` 生成器**（11-30 补）：调用不执行、`next()` 逐段、`StopIteration`、只能消费一次；`countdown`/`stream_text`/`chunks` 三个练习跑通；`sum(生成器表达式)` 同源
 - **装饰器**（12-07 补）：`@deco` ≡ `f = deco(f)`；壳（`wrapper`）定义时不执行、调用时才跑；闭包持有原函数；`*args/**kwargs` 通吃签名；`functools.wraps` 保留 `__name__`/`__doc__`；练习 `day07_decorator.py` 计时装饰器跑通
@@ -135,16 +146,16 @@
 - **模块与包**（12-01 补）：`__init__.py`、绝对导入 vs 相对导入、`python -m pkg.模块`、`if __name__ == "__main__"`、直接跑包内模块报 `ImportError: attempted relative import with no known parent package`
 
 ### 已掌握（新增）
-`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构 / 装饰器（闭包、`*args/**kwargs`、`functools.wraps`）/ `async/await` 与 `asyncio.gather` / Token 粗估与历史截断 / 413 语义 / 统一错误响应（`ok/code/msg/errors`）/ 全局异常处理器（注册在 Starlette 父类才兜得住框架 404）/ 兜底 500 且细节不回给客户端 / 请求日志中间件 / `logging` 级别与 `basicConfig` / `monkeypatch` / `raise_server_exceptions=False` / `async def` 路由与线程池的区别 / `httpx.AsyncClient` + `async with` / `run_in_threadpool` 包同步库 / `asyncio.gather` 并发压测 / `trust_env` 与系统代理
+`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构 / 装饰器（闭包、`*args/**kwargs`、`functools.wraps`）/ `async/await` 与 `asyncio.gather` / Token 粗估与历史截断 / 413 语义 / 统一错误响应（`ok/code/msg/errors`）/ 全局异常处理器（注册在 Starlette 父类才兜得住框架 404）/ 兜底 500 且细节不回给客户端 / 请求日志中间件 / `logging` 级别与 `basicConfig` / `monkeypatch` / `raise_server_exceptions=False` / `async def` 路由与线程池的区别 / `httpx.AsyncClient` + `async with` / `run_in_threadpool` 包同步库 / `asyncio.gather` 并发压测 / `trust_env` 与系统代理 / 文本切片（按句打包 + 重叠）/ 事务边界跟着连接走 / `UNIQUE(doc_id, idx)` 的三重作用 / 外键级联 / `run_in_threadpool` 包同步 DAO / 函数级测试 vs 接口级测试
 
-## 四、D15 从这里开始（2026-12-09）
+## 四、D16 从这里开始（2026-12-09）
 
-- **阶段**：第三阶段（12/9–12/15）RAG 主体；文档上传接口 D10 就有了（`/documents` 落 `documents` 表）
-- **D15 目标**：**文本切片**——把 `documents.content` 切成带序号的片段，落进新表 `chunks`（`doc_id` / `idx` / `content`，`UNIQUE(doc_id, idx)`，外键级联）
-- **为什么先切片**：切片质量直接决定检索质量，后面的 embedding、TopK 都建立在它上面；切太大检索不准，切太碎丢上下文
-- **策略（先简单）**：按段落切（`\n\n`）→ 单段仍超长再按句号切 → 拼到 `CHUNK_SIZE≈400 字` 就断开 → 相邻片段留 `OVERLAP≈50 字` 重叠，避免关键句被切断
-- **验收**：一篇多段文档切出来的 `idx` 从 0 连续递增；每片长度 ≤ 阈值（最后一片除外）；相邻片段末尾 50 字与下一片开头一致；片段能从库里按 `doc_id` 查出
-- **之后**：D16 Embedding（`bge-small-zh-v1.5` 或云端）→ D17 TopK 检索 → D18 拼 Prompt 生成回答 → D19 前后面试/投递（简历 D18 起）
+- **阶段**：第三阶段 RAG 的第二步——把片段变成向量
+- **D16 目标**：给 `chunks` 加 `embedding` 列并把每片算成向量；先跑通“模型能加载 + 向量能存”，检索放到 D17
+- **模型二选一**：`BAAI/bge-small-zh-v1.5`（本地，`sentence-transformers`，要下 torch，几百 MB）/ 云端 Embedding 接口（省安装，但 key 与费用另算）。**先各试一次连通性再定**，别在地理位置不明的安装上耗一天
+- **表改法**：`ALTER TABLE chunks ADD COLUMN embedding BLOB NULL`；512 维 float32 ≈ 2KB/片，用 `np.float32(...).tobytes()` 存、`np.frombuffer` 取；`NULL` 表示“还没向量化”，方便断点续跑
+- **验收**：同一句话两次向量化结果一致（可复现）；语义相近的两句话余弦相似度明显高于无关的两句话（用三句话手算验证）
+- **之后**：D17 TopK 检索（NumPy 暴力算 + `chunks` 全表取）→ D18 拼 Prompt 生成回答
 - **欠账提醒**：无新欠账；`docs` 里 409/413/500 仍显示 *Undocumented*（可选 `responses=`，不阻塞）
 
 ### 欠账清单（到点我来提，不靠你记）
@@ -186,11 +197,13 @@
 | `E:\python学习\fastapi_demo\db_test.py` | 连库探针：打印 VERSION/DATABASE/USER | D9 新建，可删 |
 | `E:\python学习\sql\01_documents.sql` | `documents` 建表 DDL（含唯一索引 + idx_title） | D9 新建 |
 | `E:\python学习\sql\02_sessions_messages.sql` | `sessions` / `messages` 建表 DDL（外键 + 级联 + 复合索引） | D11 新建 |
+| `E:\python学习\sql\03_chunks.sql` | `chunks` 建表 DDL（唯一键 `(doc_id, idx)` + 外键级联） | D15 新建 |
 | `E:\python学习\fastapi_demo\models\` | `order.py`、`ask.py`、`document.py`、`chat.py`（ChatIn / ChatOut） | D8/D10/D11 |
-| `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chat_service`、`token_utils`（估算 + 截断） | D8/D10/D11/D12 |
-| `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`；`chat_dao.py`（会话 + 消息四个函数） | D10/D11 |
+| `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chunk_service`（`split_text` 切片 + `chunk_document` 落库）、`chat_service`、`token_utils`（估算 + 截断） | D8 起，D15 加 chunk_service |
+| `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`；`chunks_dao.py`（`replace_chunks` 同事务删+插 / `list_by_doc`）；`chat_dao.py`（会话 + 消息四个函数） | D10 起，D15 加 chunks_dao |
 | `E:\python学习\fastapi_demo\routers\` | `demo` / `order` / `ask` / `documents` / `chat` 五个 `APIRouter` | D8/D10/D11 |
-| `E:\python学习\fastapi_demo\tests\` | `test_documents.py`：201 / 409 / 422；`test_chat.py`：404 / 422 / 413 / 500（共 7 个用例） | D10 建，D13 加 test_chat |
+| `E:\python学习\fastapi_demo\tests\` | `test_documents.py` 3 个 + `test_chat.py` 4 个 + `test_chunk.py` 6 个（函数级）+ `test_chunks_api.py` 3 个（接口级），共 **16 个用例** | D10 起，D15 补 9 个 |
+| `E:\python学习\fastapi_demo\day15_verify_chunk.py` | 切片端到端验证脚本：上传→切→再切→查库→删，打印 PASS/FAIL | 已跑通（5 行 PASS） |
 | `E:\python学习\fastapi_demo\day06_llm.py` | 调用 DeepSeek 的最小客户端 | 已跑通 |
 | `E:\python学习\fastapi_demo\requirements.txt` | 依赖快照 | 已含 httpx |
 
@@ -263,6 +276,10 @@
 65. **500 的 `msg` 不能带 `str(exc)`** → 泄露路径/SQL/连接串；细节只进日志
 66. **虚拟环境在 `fastapi_demo\.venv`，不在仓库根**：在根目录跑脚本要写 `.\fastapi_demo\.venv\Scripts\python.exe`，写 `.\.venv\...` 会 `CommandNotFoundException`（这条已经错过三次）
 67. **Windows 上 httpx 会读注册表的系统代理，且不跳过 localhost**：本地请求被 Clash 转走后返回 502，服务端日志里一条都没有；访问本机用 `httpx.AsyncClient(trust_env=False)`，或设 `NO_PROXY=127.0.0.1,localhost`
+68. **PowerShell 里 `<` 不是重定向**（那是 cmd 语法，PowerShell 把 `<` 预留了）→ 用 `cmd /c "程序 < 文件"`，或 `Get-Content 文件 | 程序`
+69. **PowerShell 5.1 的 `Get-Content` 默认按 GBK 读**：读 UTF-8 的 `.sql`（含中文注释）会变 `???`，MySQL 报 1064 语法错；加 `-Encoding UTF8`，或让 mysql 自己 `source`（不走 PowerShell 管道）
+70. **mysql 命令行客户端打不开中文路径的 `.sql`**：`Failed to open file ... error: 2`，文件明明在；复制到 ASCII 路径（`$env:TEMP`）再 `source` 才行
+71. **mysql 客户端通常不在 PATH**：`C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe`，用全路径调用
 
 ## 七、学习偏好（继续照这个来）
 
@@ -283,8 +300,12 @@
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D15。
+> 读 `E:\python学习\PROGRESS.md`，我继续 D16。
 
-**当前状态（2026-12-08 16:10）**：D1–D14 完成；`python -m pytest -q` **7 绿**；服务临时端口 **8022**（记得关）；最新 commit 见 `git log -1`。
+**当前状态（2026-12-08 20:40）**：D1–D15 完成；`python -m pytest -q` **16 绿**；服务临时端口 **8022**（记得关）；最新 commit 见 `git log -1`。
 
-D15 开工前先确认：`pytest -q` 7 绿、`/documents` 上传一份新文档能拿 201。
+D16 开工前先确认：`pytest -q` 16 绿、`chunks` 表里有一篇文档的切片。
+
+```powershell
+& 'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe' -u knowflow -p --default-character-set=utf8mb4 knowflow -e "SELECT doc_id, COUNT(*) FROM chunks GROUP BY doc_id;"
+```
