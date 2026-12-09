@@ -19,3 +19,8 @@ class DocumentOut(BaseModel):
 class ChunkOut(BaseModel):
     doc_id: int
     count: int
+
+class EmbedOut(BaseModel):
+    doc_id: int
+    count: int
+    dim: int

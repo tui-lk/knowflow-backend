@@ -1,7 +1,7 @@
 """chunks 表的读写。"""
 
 from db import get_connection
-
+import numpy as np
 
 def replace_chunks(doc_id, chunks):
     """先删后插，同一事务：要么整篇片段都换成新的，要么保持原样。"""
@@ -32,5 +32,22 @@ def list_by_doc(doc_id):
                 (doc_id,),
             )
             return cur.fetchall()
+    finally:
+        conn.close()
+
+def save_embeddings(doc_id, blobs):
+    """按 idx 顺序写回向量:blobs[i] 对应 idx=i。"""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            for idx, blob in enumerate(blobs):
+                cur.execute(
+                    "UPDATE chunks SET embedding = %s WHERE doc_id = %s AND idx = %s",
+                    (blob, doc_id, idx),
+                )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()

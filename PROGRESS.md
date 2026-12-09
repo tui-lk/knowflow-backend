@@ -8,7 +8,7 @@
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D13 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完；D12 于 12-07 白天（含装饰器/async 补课）；D13 于 12-07 晚完成（统一错误响应 + 日志 + 接口测试）；D14 于 12-08 下午完成（async 改造 + 并发验证）；D15 于 12-08 晚完成（chunks 表 + 切片 + 接口）
+- **进度**：D1–D16 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完；D12 于 12-07 白天（含装饰器/async 补课）；D13 于 12-07 晚完成（统一错误响应 + 日志 + 接口测试）；D14 于 12-08 下午完成（async 改造 + 并发验证）；D15 于 12-08 晚完成（chunks 表 + 切片 + 接口）；D16 于 12-09 下午完成（向量化）
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -139,6 +139,17 @@
 8. 测试分层：`test_chunk.py` 6 个**函数级**用例（纯函数，不碰库）+ `test_chunks_api.py` 3 个**接口级**用例（要库）；全库 **16 绿**
 9. 踩坑：全部集中在 PowerShell 5.1 环境（见易错 68–71）
 
+### D16（2026-12-09）✅ 文本向量化
+1. 选型：本地 `BAAI/bge-small-zh-v1.5`（512 维）+ `sentence-transformers`；Windows 上 PyPI 的 `torch` 默认 CPU 版，约 200MB，比预想省
+2. 加载策略：**懒加载 + 双重检查锁**——第一次请求才 import 并构造模型，之后复用；不能在 app 启动时加载（拖慢启动、白占内存）
+3. `normalize_embeddings=True`：向量范数 = 1，之后余弦相似度等价于点积，省一次除法
+4. 存储：`embedding BLOB`，`np.float32(vec).tobytes()` = 2048 字节/片；存 JSON 要 8–10 倍空间
+5. `embed_document`：先查文档存在（不存在 404）→ 再查片段（没切片返回 `count: 0`）→ 批量 encode → 写回
+6. 验收：A「猫在沙发上睡觉」vs B「小猫躺在沙发上打盹」= **0.8664**；A vs C「今天股市大跌」= 0.2597；B vs C = 0.2235 —— 排序正确，且**不能看绝对值**（中文无关句也常 0.2–0.5）
+7. 端到端：3 片各 2048 字节、范数 1.0、重算一次**字节级一致**
+8. 测试：`test_embeddings_api.py` 3 个（512 维 + 2048 字节 / 404 / 未切片 count 0）；全库 **19 绿**，耗时从 2s 升到 **22s**（本地模型加载的代价）
+9. 坑：HF 直连不稳要设 `HF_ENDPOINT=https://hf-mirror.com`；`requirements.txt` 从 D10 起就漏了 `PyMySQL`，今天用 `pip freeze` 重新生成（63 行）才补齐
+
 ### 欠账补课
 - **`yield` 生成器**（11-30 补）：调用不执行、`next()` 逐段、`StopIteration`、只能消费一次；`countdown`/`stream_text`/`chunks` 三个练习跑通；`sum(生成器表达式)` 同源
 - **装饰器**（12-07 补）：`@deco` ≡ `f = deco(f)`；壳（`wrapper`）定义时不执行、调用时才跑；闭包持有原函数；`*args/**kwargs` 通吃签名；`functools.wraps` 保留 `__name__`/`__doc__`；练习 `day07_decorator.py` 计时装饰器跑通
@@ -146,16 +157,16 @@
 - **模块与包**（12-01 补）：`__init__.py`、绝对导入 vs 相对导入、`python -m pkg.模块`、`if __name__ == "__main__"`、直接跑包内模块报 `ImportError: attempted relative import with no known parent package`
 
 ### 已掌握（新增）
-`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构 / 装饰器（闭包、`*args/**kwargs`、`functools.wraps`）/ `async/await` 与 `asyncio.gather` / Token 粗估与历史截断 / 413 语义 / 统一错误响应（`ok/code/msg/errors`）/ 全局异常处理器（注册在 Starlette 父类才兜得住框架 404）/ 兜底 500 且细节不回给客户端 / 请求日志中间件 / `logging` 级别与 `basicConfig` / `monkeypatch` / `raise_server_exceptions=False` / `async def` 路由与线程池的区别 / `httpx.AsyncClient` + `async with` / `run_in_threadpool` 包同步库 / `asyncio.gather` 并发压测 / `trust_env` 与系统代理 / 文本切片（按句打包 + 重叠）/ 事务边界跟着连接走 / `UNIQUE(doc_id, idx)` 的三重作用 / 外键级联 / `run_in_threadpool` 包同步 DAO / 函数级测试 vs 接口级测试
+`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构 / 装饰器（闭包、`*args/**kwargs`、`functools.wraps`）/ `async/await` 与 `asyncio.gather` / Token 粗估与历史截断 / 413 语义 / 统一错误响应（`ok/code/msg/errors`）/ 全局异常处理器（注册在 Starlette 父类才兜得住框架 404）/ 兜底 500 且细节不回给客户端 / 请求日志中间件 / `logging` 级别与 `basicConfig` / `monkeypatch` / `raise_server_exceptions=False` / `async def` 路由与线程池的区别 / `httpx.AsyncClient` + `async with` / `run_in_threadpool` 包同步库 / `asyncio.gather` 并发压测 / `trust_env` 与系统代理 / 文本切片（按句打包 + 重叠）/ 事务边界跟着连接走 / `UNIQUE(doc_id, idx)` 的三重作用 / 外键级联 / `run_in_threadpool` 包同步 DAO / 函数级测试 vs 接口级测试 / bge 向量化（512 维 + 归一化）/ 懒加载 + 双重检查锁 / 余弦 = 点积 / float32 BLOB 存储 / 本地模型 vs 云端接口的取舍
 
-## 四、D16 从这里开始（2026-12-09）
+## 四、D17 从这里开始（2026-12-10）
 
-- **阶段**：第三阶段 RAG 的第二步——把片段变成向量
-- **D16 目标**：给 `chunks` 加 `embedding` 列并把每片算成向量；先跑通“模型能加载 + 向量能存”，检索放到 D17
-- **模型二选一**：`BAAI/bge-small-zh-v1.5`（本地，`sentence-transformers`，要下 torch，几百 MB）/ 云端 Embedding 接口（省安装，但 key 与费用另算）。**先各试一次连通性再定**，别在地理位置不明的安装上耗一天
-- **表改法**：`ALTER TABLE chunks ADD COLUMN embedding BLOB NULL`；512 维 float32 ≈ 2KB/片，用 `np.float32(...).tobytes()` 存、`np.frombuffer` 取；`NULL` 表示“还没向量化”，方便断点续跑
-- **验收**：同一句话两次向量化结果一致（可复现）；语义相近的两句话余弦相似度明显高于无关的两句话（用三句话手算验证）
-- **之后**：D17 TopK 检索（NumPy 暴力算 + `chunks` 全表取）→ D18 拼 Prompt 生成回答
+- **目标**：输入一个问题 → 取回最相关的 TopK 个 chunk（这是 RAG 的“检索”那一半）
+- **实现（先暴力扫）**：`SELECT id, doc_id, idx, content, embedding FROM chunks WHERE embedding IS NOT NULL` → `np.frombuffer` 堆成 `(N, 512)` 矩阵 → 问题向量化 → `mat @ q`（已归一化，点积即余弦）→ `argsort` 取前 K
+- **为什么不建向量库**：几百片的暴力算 < 1ms；FAISS/pgvector 解决的是十万级以上的规模问题，不是起步问题。面试问「为什么不用向量数据库」要有这句话
+- **接口**：`POST /search`，body `{"question": "...", "top_k": 3}`，返回 `[{doc_id, idx, content, score}]`
+- **验收**：手写 5 个问题，正确答案所在片段能进 Top3；无关问题的最高分明显低于相关问题的最高分
+- **之后**：D18 把 TopK 拼进 Prompt + 返回引用来源 → `/rag/ask`；然后简历成稿
 - **欠账提醒**：无新欠账；`docs` 里 409/413/500 仍显示 *Undocumented*（可选 `responses=`，不阻塞）
 
 ### 欠账清单（到点我来提，不靠你记）
@@ -199,11 +210,12 @@
 | `E:\python学习\sql\02_sessions_messages.sql` | `sessions` / `messages` 建表 DDL（外键 + 级联 + 复合索引） | D11 新建 |
 | `E:\python学习\sql\03_chunks.sql` | `chunks` 建表 DDL（唯一键 `(doc_id, idx)` + 外键级联） | D15 新建 |
 | `E:\python学习\fastapi_demo\models\` | `order.py`、`ask.py`、`document.py`、`chat.py`（ChatIn / ChatOut） | D8/D10/D11 |
-| `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chunk_service`（`split_text` 切片 + `chunk_document` 落库）、`chat_service`、`token_utils`（估算 + 截断） | D8 起，D15 加 chunk_service |
+| `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chunk_service`（`split_text` 切片 + `chunk_document` 落库）、`embedding_service`（bge 懒加载 + `embed_texts` / `embed_document`）、`chat_service`、`token_utils`（估算 + 截断） | D8 起，D15 加 chunk，D16 加 embedding |
 | `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`；`chunks_dao.py`（`replace_chunks` 同事务删+插 / `list_by_doc`）；`chat_dao.py`（会话 + 消息四个函数） | D10 起，D15 加 chunks_dao |
 | `E:\python学习\fastapi_demo\routers\` | `demo` / `order` / `ask` / `documents` / `chat` 五个 `APIRouter` | D8/D10/D11 |
-| `E:\python学习\fastapi_demo\tests\` | `test_documents.py` 3 个 + `test_chat.py` 4 个 + `test_chunk.py` 6 个（函数级）+ `test_chunks_api.py` 3 个（接口级），共 **16 个用例** | D10 起，D15 补 9 个 |
+| `E:\python学习\fastapi_demo\tests\` | `test_documents.py` 3 + `test_chat.py` 4 + `test_chunk.py` 6（函数级）+ `test_chunks_api.py` 3 + `test_embeddings_api.py` 3（接口级），共 **19 个用例** | D10 起，D15 补 9 个，D16 补 3 个 |
 | `E:\python学习\fastapi_demo\day15_verify_chunk.py` | 切片端到端验证脚本：上传→切→再切→查库→删，打印 PASS/FAIL | 已跑通（5 行 PASS） |
+| `E:\python学习\fastapi_demo\day16_probe_embedding.py` / `day16_similarity.py` / `day16_verify_embedding.py` | 模型探针 / 三句话相似度 / 向量化端到端验证 | 已跑通（512 维、0.8664 > 0.2597、6 行 PASS） |
 | `E:\python学习\fastapi_demo\day06_llm.py` | 调用 DeepSeek 的最小客户端 | 已跑通 |
 | `E:\python学习\fastapi_demo\requirements.txt` | 依赖快照 | 已含 httpx |
 
@@ -280,6 +292,9 @@
 69. **PowerShell 5.1 的 `Get-Content` 默认按 GBK 读**：读 UTF-8 的 `.sql`（含中文注释）会变 `???`，MySQL 报 1064 语法错；加 `-Encoding UTF8`，或让 mysql 自己 `source`（不走 PowerShell 管道）
 70. **mysql 命令行客户端打不开中文路径的 `.sql`**：`Failed to open file ... error: 2`，文件明明在；复制到 ASCII 路径（`$env:TEMP`）再 `source` 才行
 71. **mysql 客户端通常不在 PATH**：`C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe`，用全路径调用
+72. **HuggingFace 直连不稳**：`import` 前先 `os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"`，模型自动从镜像下载并缓存
+73. **本地模型把 pytest 从 2s 拖到 22s**：测试进程也要加载模型；真实项目会给这类用例打 `slow` 标记默认跳过
+74. **`requirements.txt` 漏依赖是静默故障**：D10 起一直缺 `PyMySQL`，换机器装完才炸 `ModuleNotFoundError`；`pip freeze > requirements.txt` 能一次补齐（63 行）
 
 ## 七、学习偏好（继续照这个来）
 
@@ -300,12 +315,12 @@
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D16。
+> 读 `E:\python学习\PROGRESS.md`，我继续 D17。
 
-**当前状态（2026-12-08 20:40）**：D1–D15 完成；`python -m pytest -q` **16 绿**；服务临时端口 **8022**（记得关）；最新 commit 见 `git log -1`。
+**当前状态（2026-12-09 18:00）**：D1–D16 完成；`python -m pytest -q` **19 绿**（约 22 秒，本地模型加载所致）；服务临时端口 **8022**（记得关）；最新 commit 见 `git log -1`。
 
-D16 开工前先确认：`pytest -q` 16 绿、`chunks` 表里有一篇文档的切片。
+D17 开工前先确认：`pytest -q` 19 绿、`chunks` 表里有带 `embedding` 的片段：
 
 ```powershell
-& 'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe' -u knowflow -p --default-character-set=utf8mb4 knowflow -e "SELECT doc_id, COUNT(*) FROM chunks GROUP BY doc_id;"
+& 'C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe' -u knowflow -p --default-character-set=utf8mb4 knowflow -e "SELECT COUNT(*) FROM chunks WHERE embedding IS NOT NULL;"
 ```

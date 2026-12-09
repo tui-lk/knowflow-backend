@@ -21,6 +21,8 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 | uvicorn | 0.54 | ASGI 服务器 |
 | httpx | 0.29 | 调用大模型 API |
 | PyMySQL | 1.2 | MySQL 驱动 |
+| sentence-transformers | 6.3 | 文本向量化（`BAAI/bge-small-zh-v1.5`，512 维） |
+| torch | 2.15 | 本地推理后端（CPU 版） |
 | python-dotenv | 1.2 | 读取 `.env` 配置 |
 
 ## 目录结构
@@ -43,6 +45,7 @@ fastapi_demo/
 │   ├── ask_service.py        # ask_chat(messages) 通用 + ask_deepseek 单轮特例
 │   ├── documents_service.py  # 算哈希、查重、插入，重复抛 DocumentDuplicateError
 │   ├── chunk_service.py      # split_text 切片 + chunk_document 读文档切分落库
+│   ├── embedding_service.py  # bge 模型懒加载单例 + embed_texts / embed_document
 │   ├── chat_service.py       # 查/建会话、回放历史、存本轮问答
 │   └── token_utils.py        # token 粗估与历史截断（trim_messages）
 ├── dao/
@@ -84,6 +87,12 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m uvicorn app:app --reload
 ```
 
+首次调用向量化接口时会自动下载模型权重（`BAAI/bge-small-zh-v1.5`，约 100 MB，缓存在 `~/.cache/huggingface`），不需要手动下载。国内直连 HuggingFace 不稳时先设镜像：
+
+```powershell
+$env:HF_ENDPOINT = "https://hf-mirror.com"
+```
+
 启动后：
 
 - 交互式文档：<http://127.0.0.1:8000/docs>
@@ -103,6 +112,7 @@ python -m venv .venv
 | POST | `/ask` | 200 | 调用 DeepSeek 完成问答 |
 | POST | `/documents` | 201 | 上传文档入库；内容重复返回 409 |
 | POST | `/documents/{id}/chunks` | 200 | 对已入库文档切片并落库；重复调用幂等，文档不存在 404 |
+| POST | `/documents/{id}/embeddings` | 200 | 对文档所有片段算向量并写回（512 维，归一化）；未切片返回 `count: 0` |
 | POST | `/chat` | 200 | 多轮对话；传 `session_id` 续上文，不传则新建会话；问题超长返回 413 |
 
 出错时所有接口返回同一套格式，404 / 409 / 413 / 422 / 500 都一样：
@@ -161,5 +171,6 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | D13 | 统一错误响应、全局异常处理器（404/409/413/500）、请求日志中间件、`test_chat.py` | 完成 |
 | D14 | 全链路 async 改造（`httpx.AsyncClient`、`run_in_threadpool`）、并发验证 | 完成 |
 | D15 | 文本切片：`chunks` 表（外键级联 + `UNIQUE(doc_id, idx)`）、`split_text`、`/documents/{id}/chunks` | 完成 |
+| D16 | 向量化：`chunks.embedding`（2048 字节 BLOB）、bge-small-zh-v1.5 懒加载、相似度排序验证 | 完成 |
 
-后续：D16 文档向量化（Embedding）→ D17 TopK 检索 → D18 拼 Prompt 生成回答。
+后续：D17 TopK 检索（余弦相似度排序）→ D18 拼 Prompt 生成带引用的回答 → D19 起投递。
