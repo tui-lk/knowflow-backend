@@ -8,7 +8,7 @@
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D17 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完；D12 于 12-07 白天（含装饰器/async 补课）；D13 于 12-07 晚完成（统一错误响应 + 日志 + 接口测试）；D14 于 12-08 下午完成（async 改造 + 并发验证）；D15 于 12-08 晚完成（chunks 表 + 切片 + 接口）；D16 于 12-09 下午完成（向量化）；D17 于 12-10 上午完成（检索）
+- **进度**：D1–D17 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完；D12 于 12-07 白天（含装饰器/async 补课）；D13 于 12-07 晚完成（统一错误响应 + 日志 + 接口测试）；D14 于 12-08 下午完成（async 改造 + 并发验证）；D15 于 12-08 晚完成（chunks 表 + 切片 + 接口）；D16 于 12-09 下午完成（向量化）；D17 于 12-10 上午完成（检索）；D18 于 12-10 下午完成（RAG 问答，v1.0 收口）
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -160,6 +160,15 @@
 7. 测试：`test_search_api.py` 4 个（命中且字段齐全 / `top_k=1` / 422 / 空库 skip）；全库 **23 绿**
 8. 坑：`/search` 是全局检索，测试不能假设库是空的 → 空库用例加 `pytest.skip`
 
+### D18（2026-12-10）✅ RAG 问答（检索增强 + 引用来源）
+1. 流程：`/rag/ask` → `search(top_k)` → 拼「资料 [1][2][3] + 问题」→ 调 DeepSeek → 返回 `answer` + `sources`
+2. Prompt 三层规则写死：**只用资料** / 没有就说“资料中没有提到” / 每句标引用编号；`temperature` 保持 0.3
+3. **检索为空时不调模型**：直接回“知识库中还没有相关资料”——既省 token，也堵住“凭参数瞎答”
+4. 答案与来源分离：`sources` 带 `doc_id / idx / score / content`，前端能点回原文
+5. 验证：问住宿费 → “一线城市住宿每晚不超过600元 [1]。”；问“公司创始人是谁” → “资料中没有提到。” 两问全过
+6. 测试不调真模型：`monkeypatch.setattr(rag_service, "ask_chat", fake)`，只测 prompt 拼装、空资料短路、来源透传；全库 **26 绿**
+7. **KnowFlow v1.0 验收清单全部打通**：导入 / 切片 / 向量化 / TopK / 结合检索作答 / 返回片段 / 多轮 / 落库
+
 ### 欠账补课
 - **`yield` 生成器**（11-30 补）：调用不执行、`next()` 逐段、`StopIteration`、只能消费一次；`countdown`/`stream_text`/`chunks` 三个练习跑通；`sum(生成器表达式)` 同源
 - **装饰器**（12-07 补）：`@deco` ≡ `f = deco(f)`；壳（`wrapper`）定义时不执行、调用时才跑；闭包持有原函数；`*args/**kwargs` 通吃签名；`functools.wraps` 保留 `__name__`/`__doc__`；练习 `day07_decorator.py` 计时装饰器跑通
@@ -167,17 +176,16 @@
 - **模块与包**（12-01 补）：`__init__.py`、绝对导入 vs 相对导入、`python -m pkg.模块`、`if __name__ == "__main__"`、直接跑包内模块报 `ImportError: attempted relative import with no known parent package`
 
 ### 已掌握（新增）
-`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构 / 装饰器（闭包、`*args/**kwargs`、`functools.wraps`）/ `async/await` 与 `asyncio.gather` / Token 粗估与历史截断 / 413 语义 / 统一错误响应（`ok/code/msg/errors`）/ 全局异常处理器（注册在 Starlette 父类才兜得住框架 404）/ 兜底 500 且细节不回给客户端 / 请求日志中间件 / `logging` 级别与 `basicConfig` / `monkeypatch` / `raise_server_exceptions=False` / `async def` 路由与线程池的区别 / `httpx.AsyncClient` + `async with` / `run_in_threadpool` 包同步库 / `asyncio.gather` 并发压测 / `trust_env` 与系统代理 / 文本切片（按句打包 + 重叠）/ 事务边界跟着连接走 / `UNIQUE(doc_id, idx)` 的三重作用 / 外键级联 / `run_in_threadpool` 包同步 DAO / 函数级测试 vs 接口级测试 / bge 向量化（512 维 + 归一化）/ 懒加载 + 双重检查锁 / 余弦 = 点积 / float32 BLOB 存储 / 本地模型 vs 云端接口的取舍 / 余弦 TopK 检索 / `argsort(-scores)` 降序 / 矩阵乘法批量算分 / 检索评测（造语料 + 命中率）
+`Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构 / 装饰器（闭包、`*args/**kwargs`、`functools.wraps`）/ `async/await` 与 `asyncio.gather` / Token 粗估与历史截断 / 413 语义 / 统一错误响应（`ok/code/msg/errors`）/ 全局异常处理器（注册在 Starlette 父类才兜得住框架 404）/ 兜底 500 且细节不回给客户端 / 请求日志中间件 / `logging` 级别与 `basicConfig` / `monkeypatch` / `raise_server_exceptions=False` / `async def` 路由与线程池的区别 / `httpx.AsyncClient` + `async with` / `run_in_threadpool` 包同步库 / `asyncio.gather` 并发压测 / `trust_env` 与系统代理 / 文本切片（按句打包 + 重叠）/ 事务边界跟着连接走 / `UNIQUE(doc_id, idx)` 的三重作用 / 外键级联 / `run_in_threadpool` 包同步 DAO / 函数级测试 vs 接口级测试 / bge 向量化（512 维 + 归一化）/ 懒加载 + 双重检查锁 / 余弦 = 点积 / float32 BLOB 存储 / 本地模型 vs 云端接口的取舍 / 余弦 TopK 检索 / `argsort(-scores)` 降序 / 矩阵乘法批量算分 / 检索评测（造语料 + 命中率）/ RAG 拼装（检索 → Prompt → 回答）/ 防幻觉 system 规则 / 引用编号 / 依赖注入式测试（monkeypatch 掉模型调用）
 
-## 四、D18 从这里开始（2026-12-11）
+## 四、D19 从这里开始（2026-12-11）
 
-- **目标**：`POST /rag/ask`——问题 → TopK 片段 → 拼 Prompt → 调 DeepSeek → **答案 + 引用来源**
-- **Prompt 结构**：system 定死规则（只依据资料回答；资料里没有就说“资料中没有提到”；回答末尾标注引用编号）；user 给「资料 1/2/3」+ 问题
-- **防幻觉**：`temperature` 压到 0.1–0.3；格式里要求“找不到依据时明说”，这是 RAG 和纯问答最大的区别
-- **返回**：`{"answer": "...", "sources": [{"doc_id", "idx", "score", "content"}]}`
-- **验收**：① 问资料里有的 → 答对且引用正确 ② 问资料里没有的 → 明确说不知道，**不能编** ③ 库里没资料时返回 404 或空结果提示
-- **之后**：D18 晚写简历初稿；D19 首投 8–10 家
-- **欠账提醒**：无新欠账；`docs` 里 409/413/500 仍显示 *Undocumented*（可选 `responses=`，不阻塞）
+- **目标**：把项目变成“能递出去的东西”——简历成稿 + 3 分钟讲解稿 + 投递清单；代码封版
+- **简历（一页）**：项目放最前，用今天的数字说话——26 个测试、512 维向量、5/5 检索命中、0.87 vs 0.26 相似度对比、5 类错误统一响应
+- **讲解稿三段**：30 秒（这是什么）/ 3 分钟（架构 + 三个难点：去重、切片与检索、防幻觉）/ 追问预案（为什么不用向量数据库、切片为什么 400 字、怎么保证检索准）
+- **投递准备**：BOSS / 实习僧筛 8–10 家，建一张表记录（公司 / 岗位 / 投递日期 / 状态 / 反馈）
+- **验收**：简历 PDF 出稿、3 分钟讲解不看稿、10 家名单就位；**12-12 发第一波**
+- **欠账提醒**：无新欠账；`docs` 里 409/413/500 仍显示 *Undocumented*（可选 `responses=`，不阻塞）；Web 演示页与 PDF 解析放 v1.1
 
 ### 欠账清单（到点我来提，不靠你记）
 
@@ -223,10 +231,11 @@
 | `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chunk_service`（`split_text` 切片 + `chunk_document` 落库）、`embedding_service`（bge 懒加载 + `embed_texts` / `embed_document`）、`search_service`（余弦 TopK）、`chat_service`、`token_utils`（估算 + 截断） | D8 起，D15 chunk，D16 embedding，D17 search |
 | `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`；`chunks_dao.py`（`replace_chunks` 同事务删+插 / `list_by_doc`）；`chat_dao.py`（会话 + 消息四个函数） | D10 起，D15 加 chunks_dao |
 | `E:\python学习\fastapi_demo\routers\` | `demo` / `order` / `ask` / `documents` / `chat` 五个 `APIRouter` | D8/D10/D11 |
-| `E:\python学习\fastapi_demo\tests\` | `test_documents.py` 3 + `test_chat.py` 4 + `test_chunk.py` 6（函数级）+ `test_chunks_api.py` 3 + `test_embeddings_api.py` 3 + `test_search_api.py` 4（接口级），共 **23 个用例** | D10 起，D15 补 9、D16 补 3、D17 补 4 |
+| `E:\python学习\fastapi_demo\tests\` | `test_documents.py` 3 + `test_chat.py` 4 + `test_chunk.py` 6（函数级）+ `test_chunks_api.py` 3 + `test_embeddings_api.py` 3 + `test_search_api.py` 4 + `test_rag.py` 3（接口级），共 **26 个用例** | D10 起，D15 补 9、D16 补 3、D17 补 4、D18 补 3 |
 | `E:\python学习\fastapi_demo\day15_verify_chunk.py` | 切片端到端验证脚本：上传→切→再切→查库→删，打印 PASS/FAIL | 已跑通（5 行 PASS） |
 | `E:\python学习\fastapi_demo\day16_probe_embedding.py` / `day16_similarity.py` / `day16_verify_embedding.py` | 模型探针 / 三句话相似度 / 向量化端到端验证 | 已跑通（512 维、0.8664 > 0.2597、6 行 PASS） |
 | `E:\python学习\fastapi_demo\day17_verify_search.py` | 检索评测脚本：3 篇文档 + 5 个问题，看命中率 | 已跑通（5/5 第一名命中） |
+| `E:\python学习\fastapi_demo\day18_verify_rag.py` | RAG 验收脚本：答对带引用、无资料不瞎编 | 已跑通（4 行 PASS） |
 | `E:\python学习\fastapi_demo\day06_llm.py` | 调用 DeepSeek 的最小客户端 | 已跑通 |
 | `E:\python学习\fastapi_demo\requirements.txt` | 依赖快照 | 已含 httpx |
 
@@ -308,6 +317,8 @@
 74. **`requirements.txt` 漏依赖是静默故障**：D10 起一直缺 `PyMySQL`，换机器装完才炸 `ModuleNotFoundError`；`pip freeze > requirements.txt` 能一次补齐（63 行）
 75. **`/search` 是全局检索，测试不能假设库是空的**：数据在就跳过“空库返回空”的用例，用 `pytest.skip` 而不是让它因环境失败
 76. **余弦相似度只看排序、不看绝对值**：中文无关句也常在 0.2–0.5，0.6 就已经算命中；用"第一名是不是对的那篇"当验收标准
+77. **模型天生爱“帮忙补充”**：RAG 的 system prompt 必须写死“只用资料、没有就说没有”，否则它会拿训练知识编答案
+78. **测试里不要调真模型**：`monkeypatch` 掉 `ask_chat`，测的是拼装与短路逻辑；真调既慢又贵还不稳定
 
 ## 七、学习偏好（继续照这个来）
 
@@ -328,8 +339,8 @@
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D18。
+> 读 `E:\python学习\PROGRESS.md`，我继续 D19。
 
-**当前状态（2026-12-10 13:30）**：D1–D17 完成；`python -m pytest -q` **23 绿**（约 25 秒）；服务临时端口 **8022**（记得关）；最新 commit 见 `git log -1`。
+**当前状态（2026-12-10 17:00）**：D1–D18 完成，**KnowFlow v1.0 功能验收全部打通**；`python -m pytest -q` **26 绿**；服务临时端口 **8022**（记得关）；最新 commit 见 `git log -1`。
 
-D18 开工前先确认：`pytest -q` 23 绿、`/search` 能返回带 score 的命中。
+D19 是求职日：简历成稿 + 讲解稿 + 投递清单，代码封版（只允许改 README 和明显 bug）。

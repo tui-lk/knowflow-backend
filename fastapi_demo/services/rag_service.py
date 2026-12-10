@@ -1,0 +1,45 @@
+"""RAG 问答：检索 -> 拼 Prompt -> 调模型 -> 返回答案与引用。"""
+
+from fastapi.concurrency import run_in_threadpool
+
+from services.ask_service import ask_chat
+from services.search_service import search
+
+SYSTEM_PROMPT = """你是企业知识库助手，只能依据用户提供的资料回答问题。
+
+规则：
+1. 资料里没有的信息，直接回答“资料中没有提到”，不要猜测，不要用你自己的知识补充。
+2. 回答尽量简短，不超过三句话。
+3. 每句引用资料的内容，在句末用 [编号] 标注来源，例如 [1]、[2]。"""
+
+EMPTY_ANSWER = "知识库中还没有相关资料，请先上传文档。"
+
+
+def build_messages(question, hits):
+    blocks = [f"[{i}] {h['content']}" for i, h in enumerate(hits, start=1)]
+    user = "资料：\n" + "\n\n".join(blocks) + f"\n\n问题：{question}"
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user},
+    ]
+
+
+async def rag_answer(question, top_k=3):
+    hits = await run_in_threadpool(search, question, top_k)
+
+    if not hits:
+        return {"answer": EMPTY_ANSWER, "sources": []}
+
+    answer = await ask_chat(build_messages(question, hits))
+    return {
+        "answer": answer,
+        "sources": [
+            {
+                "doc_id": h["doc_id"],
+                "idx": h["idx"],
+                "score": h["score"],
+                "content": h["content"],
+            }
+            for h in hits
+        ],
+    }
