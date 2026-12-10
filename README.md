@@ -8,8 +8,8 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 
 一个练习 Python 后端与大模型应用开发的仓库：
 
-- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应（`ok/code/msg/errors` 四段式，404/409/413/500 同一格式）、请求日志中间件（方法 / 路径 / 状态码 / 耗时）、调用 DeepSeek 完成问答（全异步）、多轮对话与会话持久化（MySQL）、文本切片（按句打包、相邻重叠 50 字）与 `chunks` 落库、按 core / models / services / routers 分层、`documents` 表与 DAO 层（参数化查询、按内容哈希去重）、Token 粗估与历史截断、pytest 测试（函数级 + 接口级）
-- **计划中**：文档向量化与 TopK 检索、基于检索结果生成回答（KnowFlow v1.0）
+- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应（`ok/code/msg/errors` 四段式，404/409/413/500 同一格式）、请求日志中间件（方法 / 路径 / 状态码 / 耗时）、调用 DeepSeek 完成问答（全异步）、多轮对话与会话持久化（MySQL）、文本切片（按句打包、相邻重叠 50 字）与 `chunks` 落库、本地 bge 向量化（512 维）与余弦 TopK 检索、按 core / models / services / routers 分层、`documents` 表与 DAO 层（参数化查询、按内容哈希去重）、Token 粗估与历史截断、pytest 测试（函数级 + 接口级）
+- **计划中**：基于检索结果生成回答（KnowFlow v1.0）
 
 ## 技术栈
 
@@ -39,30 +39,35 @@ fastapi_demo/
 ├── models/
 │   ├── order.py        # EchoRequest / Order / OrderOut / Item / Cart / CheckOut
 │   ├── ask.py          # AskIn / AskOut
-│   ├── document.py     # DocumentIn / DocumentOut
+│   ├── document.py     # DocumentIn / DocumentOut / ChunkOut / EmbedOut
+│   ├── search.py       # SearchIn / SearchHit / SearchOut
 │   └── chat.py         # ChatIn / ChatOut（多轮）
 ├── services/
 │   ├── ask_service.py        # ask_chat(messages) 通用 + ask_deepseek 单轮特例
 │   ├── documents_service.py  # 算哈希、查重、插入，重复抛 DocumentDuplicateError
 │   ├── chunk_service.py      # split_text 切片 + chunk_document 读文档切分落库
 │   ├── embedding_service.py  # bge 模型懒加载单例 + embed_texts / embed_document
+│   ├── search_service.py     # 问题向量化 + 与全表片段点积 + TopK
 │   ├── chat_service.py       # 查/建会话、回放历史、存本轮问答
 │   └── token_utils.py        # token 粗估与历史截断（trim_messages）
 ├── dao/
 │   ├── documents_dao.py      # 参数化查询：insert / find_by_id / find_by_hash
-│   ├── chunks_dao.py         # replace_chunks（同事务删+插）/ list_by_doc
+│   ├── chunks_dao.py         # replace_chunks（同事务删+插）/ list_by_doc / 向量读写
 │   └── chat_dao.py           # sessions / messages 的四个操作
 ├── routers/
 │   ├── demo.py         # /、/hello、/sum、/echo、/echo2
 │   ├── order.py        # /order、/checkout
 │   ├── ask.py          # /ask
-│   ├── documents.py    # /documents
+│   ├── documents.py    # /documents、/documents/{id}/chunks、/documents/{id}/embeddings
+│   ├── search.py       # /search
 │   └── chat.py         # /chat
 ├── tests/
 │   ├── test_documents.py     # 201 / 409 / 422 三个用例
 │   ├── test_chat.py          # 404 / 422 / 413 / 500 四个用例
 │   ├── test_chunk.py         # 切片函数 6 个用例（纯函数，不碰库）
-│   └── test_chunks_api.py    # 切片接口 200 / 404 / 幂等 三个用例
+│   ├── test_chunks_api.py    # 切片接口 200 / 404 / 幂等 三个用例
+│   ├── test_embeddings_api.py # 向量化 512 维 / 404 / 未切片 count 0
+│   └── test_search_api.py    # 检索命中 / top_k / 422 / 空库
 ├── day06_llm.py        # 调用大模型的最小客户端
 └── requirements.txt    # 依赖清单（pip freeze）
 ```
@@ -113,6 +118,7 @@ $env:HF_ENDPOINT = "https://hf-mirror.com"
 | POST | `/documents` | 201 | 上传文档入库；内容重复返回 409 |
 | POST | `/documents/{id}/chunks` | 200 | 对已入库文档切片并落库；重复调用幂等，文档不存在 404 |
 | POST | `/documents/{id}/embeddings` | 200 | 对文档所有片段算向量并写回（512 维，归一化）；未切片返回 `count: 0` |
+| POST | `/search` | 200 | `{"question": "...", "top_k": 3}` → 余弦 TopK 片段（含 doc_id / idx / score） |
 | POST | `/chat` | 200 | 多轮对话；传 `session_id` 续上文，不传则新建会话；问题超长返回 413 |
 
 出错时所有接口返回同一套格式，404 / 409 / 413 / 422 / 500 都一样：
@@ -172,5 +178,6 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | D14 | 全链路 async 改造（`httpx.AsyncClient`、`run_in_threadpool`）、并发验证 | 完成 |
 | D15 | 文本切片：`chunks` 表（外键级联 + `UNIQUE(doc_id, idx)`）、`split_text`、`/documents/{id}/chunks` | 完成 |
 | D16 | 向量化：`chunks.embedding`（2048 字节 BLOB）、bge-small-zh-v1.5 懒加载、相似度排序验证 | 完成 |
+| D17 | 检索：`/search` 余弦 TopK（归一化后点积）、5 问全中第一名 | 完成 |
 
-后续：D17 TopK 检索（余弦相似度排序）→ D18 拼 Prompt 生成带引用的回答 → D19 起投递。
+后续：D18 把 TopK 拼进 Prompt + 返回引用来源 → `/rag/ask`；然后简历成稿、D19 起投递。

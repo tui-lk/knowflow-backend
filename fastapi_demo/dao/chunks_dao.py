@@ -51,3 +51,16 @@ def save_embeddings(doc_id, blobs):
         raise
     finally:
         conn.close()
+
+def list_with_embeddings():
+    """取出所有已向量化的片段(全表扫,D17 先这样）。"""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, doc_id, idx, content, embedding FROM chunks "
+                "WHERE embedding IS NOT NULL ORDER BY doc_id, idx"
+            )
+            return cur.fetchall()
+    finally:
+        conn.close()

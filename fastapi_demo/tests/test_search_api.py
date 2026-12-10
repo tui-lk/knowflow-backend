@@ -1,0 +1,86 @@
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+
+import app as app_module
+from db import get_connection
+
+client = TestClient(app_module.app)
+
+
+@pytest.fixture(autouse=True)
+def cleanup():
+    yield
+    conn = get_connection()
+    with conn.cursor() as cur:
+        cur.execute("DELETE FROM documents WHERE title LIKE %s", ("pytest-search-%",))
+    conn.commit()
+    conn.close()
+
+
+def make_corpus():
+    tag = uuid.uuid4().hex[:8]
+    docs = {
+        "报销": (
+            "差旅报销制度",
+            "住宿标准：一线城市每晚不超过 600 元，其他城市不超过 400 元。\n\n"
+            "出差补贴：每人每天 100 元，按实际出差天数计算。\n\n"
+            "发票要求：所有发票需在出差结束后 30 天内提交财务。",
+        ),
+        "年假": (
+            "年假与调休规定",
+            "年假天数：入职满一年享受 5 天带薪年假，满三年 10 天，满五年 15 天。\n\n"
+            "调休规则：加班可申请调休，调休有效期 3 个月，过期作废。",
+        ),
+    }
+    ids = {}
+    for key, (name, content) in docs.items():
+        r = client.post(
+            "/documents",
+            json={"title": f"pytest-search-{tag}-{key}", "content": content},
+        )
+        assert r.status_code == 201
+        doc_id = r.json()["id"]
+        ids[key] = doc_id
+        assert client.post(f"/documents/{doc_id}/chunks").status_code == 200
+        assert client.post(f"/documents/{doc_id}/embeddings").status_code == 200
+    return ids
+
+
+def test_search_finds_expected_document():
+    ids = make_corpus()
+    r = client.post("/search", json={"question": "住宿费一晚最多能报多少钱？", "top_k": 3})
+    assert r.status_code == 200
+    hits = r.json()["hits"]
+    assert hits
+    assert hits[0]["doc_id"] == ids["报销"]
+    assert hits[0]["score"] > 0.5
+    assert {"doc_id", "idx", "content", "score"} <= set(hits[0])
+
+
+def test_top_k_limits_result_size():
+    make_corpus()
+    r = client.post("/search", json={"question": "年假有几天？", "top_k": 1})
+    assert r.status_code == 200
+    assert len(r.json()["hits"]) == 1
+
+
+def test_invalid_inputs_return_422():
+    assert client.post("/search", json={"question": ""}).status_code == 422
+    assert client.post("/search", json={"question": "x", "top_k": 0}).status_code == 422
+
+
+def test_search_without_documents_returns_empty_hits():
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) AS n FROM chunks WHERE embedding IS NOT NULL")
+            has_data = cur.fetchone()["n"] > 0
+    finally:
+        conn.close()
+    if has_data:
+        pytest.skip("库里有旧向量数据，跳过空库用例")
+    r = client.post("/search", json={"question": "随便问问"})
+    assert r.status_code == 200
+    assert r.json()["hits"] == []

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
-
+from routers.search import router as search_router
 from core.exceptions import on_http_exception, on_unhandled_exception, on_validation_error
 from core.logging import log_requests, setup_logging
 from routers.demo import router as demo_router
@@ -17,7 +17,7 @@ app.middleware("http")(log_requests)
 app.add_exception_handler(RequestValidationError, on_validation_error)
 app.add_exception_handler(StarletteHTTPException, on_http_exception)
 app.add_exception_handler(Exception, on_unhandled_exception)
-
+app.include_router(search_router)
 app.include_router(demo_router)
 app.include_router(order_router)
 app.include_router(ask_router)
