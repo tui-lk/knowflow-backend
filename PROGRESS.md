@@ -8,7 +8,7 @@
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D17 已完成（整体比计划晚 2 天）。D6 顺延一天（12-01 上午补完），D7 于 12-01 晚完成；D8 于 12-03 晚补完；D9 于 12-04 晚完成；D10 于 12-05 白天 + 12-06 凌晨收尾；D11 于 12-06 深夜做完；D12 于 12-07 白天（含装饰器/async 补课）；D13 于 12-07 晚完成（统一错误响应 + 日志 + 接口测试）；D14 于 12-08 下午完成（async 改造 + 并发验证）；D15 于 12-08 晚完成（chunks 表 + 切片 + 接口）；D16 于 12-09 下午完成（向量化）；D17 于 12-10 上午完成（检索）；D18 于 12-10 下午完成（RAG 问答，v1.0 收口）
+- **进度**：D1–D18 已完成（v1.0 封版）。12-10 起进入 **v2.0 升级**，当前在分支 `v2`：v2.1–v2.4 完成（JWT / 接口认证 / Docker / Redis），下一步 v2.5 混合检索
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -21,8 +21,11 @@
 | 虚拟环境 | **`E:\python学习\fastapi_demo\.venv`**——venv 在 `fastapi_demo` 里，不在仓库根；根目录跑脚本要写 `.\fastapi_demo\.venv\Scripts\python.exe` |
 | 扩展 | ms-python.python + Pylance + Python Debugger + Python Environments |
 | 工作区 | `E:\python学习`（所有练习都放这儿） |
-| Git | 2.55.0，仓库 `E:\python学习`，分支 `main`，身份 `lucky <1932776298@qq.com>` |
-| GitHub | 仓库 <https://github.com/tui-lk/knowflow-backend>，已发 **v1.0** Release（Latest，tag `v1.0` → `dafbddc`） |
+| Git | 2.55.0，仓库 `E:\python学习`，分支 `v2`（v2 升级中；`main` 停在 v1.0），身份 `lucky <1932776298@qq.com>` |
+| GitHub | 仓库 <https://github.com/tui-lk/knowflow-backend>，已发 **v1.0** Release（Latest，tag `v1.0` → `dafbddc`）；`v2` 分支尚未推送 |
+| WSL2 | 已装（Ubuntu，账号 `linkaiyong`）；WSL 内访问不到 Windows 的 localhost 代理 |
+| Docker | Docker Desktop 4.102（**per-user 安装**，路径 `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin\docker.exe`，不在系统 PATH）；`daemon.json` 配了镜像源 `docker.m.daocloud.io` / `dockerproxy.net`；Compose v5.8 |
+| Redis | 由 compose 提供 `redis:7-alpine`，宿主机端口 6379 |
 | 网络 | 需开梯子（全局模式）；git 直连 github.com 会 `Connection was reset`，clone 容易失败，必要时用 ZIP 下载 |
 | 代理 | Clash 系统代理 `127.0.0.1:7897`（WinINET，写在注册表）；httpx 在 Windows 会读它，且**不跳过 localhost** |
 | 项目依赖 | fastapi 0.165 / pydantic 2.14.4 / uvicorn 0.54 / httpx 0.29 / python-dotenv 1.2.4 |
@@ -178,14 +181,30 @@
 ### 已掌握（新增）
 `Field` 约束 / `response_model` 过滤 / 嵌套模型 / 自定义 422 / `HTTPException` / `status_code` / httpx 发请求 / `.env` + `load_dotenv` + `os.getenv` / Bearer 认证 / 大模型 messages 结构 / `yield` 生成器 / 包与模块 / `APIRouter` + `include_router` / 分层拆分（core/models/services/routers）/ docstring（模块、函数的第一行三引号字符串，`__doc__` 可读）/ MySQL 建表与类型 / 自增主键与唯一索引 / `EXPLAIN` 执行计划 / 覆盖索引 / `LIKE` 通配与 `WITH RECURSIVE` / 参数化查询与防注入 / DAO 分层 / 1062 转业务异常 / pytest + fixture / `TestClient` / 409 语义 / 多轮对话与历史回放 / 外键 `ON DELETE CASCADE` / 复合索引 `(session_id, id)` / 「通用函数 + 特例薄封装」重构 / 装饰器（闭包、`*args/**kwargs`、`functools.wraps`）/ `async/await` 与 `asyncio.gather` / Token 粗估与历史截断 / 413 语义 / 统一错误响应（`ok/code/msg/errors`）/ 全局异常处理器（注册在 Starlette 父类才兜得住框架 404）/ 兜底 500 且细节不回给客户端 / 请求日志中间件 / `logging` 级别与 `basicConfig` / `monkeypatch` / `raise_server_exceptions=False` / `async def` 路由与线程池的区别 / `httpx.AsyncClient` + `async with` / `run_in_threadpool` 包同步库 / `asyncio.gather` 并发压测 / `trust_env` 与系统代理 / 文本切片（按句打包 + 重叠）/ 事务边界跟着连接走 / `UNIQUE(doc_id, idx)` 的三重作用 / 外键级联 / `run_in_threadpool` 包同步 DAO / 函数级测试 vs 接口级测试 / bge 向量化（512 维 + 归一化）/ 懒加载 + 双重检查锁 / 余弦 = 点积 / float32 BLOB 存储 / 本地模型 vs 云端接口的取舍 / 余弦 TopK 检索 / `argsort(-scores)` 降序 / 矩阵乘法批量算分 / 检索评测（造语料 + 命中率）/ RAG 拼装（检索 → Prompt → 回答）/ 防幻觉 system 规则 / 引用编号 / 依赖注入式测试（monkeypatch 掉模型调用）
 
-## 四、D19 从这里开始（2026-12-11）
+### v2 升级记录（2026-12-14，分支 `v2`）
 
-- **目标**：把项目变成“能递出去的东西”——简历成稿 + 3 分钟讲解稿 + 投递清单；代码封版
-- **简历（一页）**：项目放最前，用今天的数字说话——26 个测试、512 维向量、5/5 检索命中、0.87 vs 0.26 相似度对比、5 类错误统一响应
-- **讲解稿三段**：30 秒（这是什么）/ 3 分钟（架构 + 三个难点：去重、切片与检索、防幻觉）/ 追问预案（为什么不用向量数据库、切片为什么 400 字、怎么保证检索准）
-- **投递准备**：BOSS / 实习僧筛 8–10 家，建一张表记录（公司 / 岗位 / 投递日期 / 状态 / 反馈）
-- **验收**：简历 PDF 出稿、3 分钟讲解不看稿、10 家名单就位；**12-12 发第一波**
-- **欠账提醒**：无新欠账；`docs` 里 409/413/500 仍显示 *Undocumented*（可选 `responses=`，不阻塞）；Web 演示页与 PDF 解析放 v1.1
+1. **v2.1 JWT**：`sql/04_users.sql`；`core/security.py`（pbkdf2-sha256 20 万次 + HS256）；`core/deps.py`（HTTPBearer → `get_current_user`）；`/auth/register`、`/auth/login`、`/auth/me`
+2. **v2.2 接口认证**：`/ask`、`/documents/*`、`/search`、`/rag/ask`、`/chat` 全部要 token；教学示例接口保持公开；测试用 `conftest.py` 的 `client`（带 token）/`raw_client`
+3. **目录整理**：练习脚本 → `learning/`、笔记 → `notes/`（`git mv` 保留历史），根目录只剩 4 文件 + 5 目录
+4. **v2.3 Docker**：`Dockerfile`（python:3.13-slim、先装 CPU 版 torch、requirements 单独一层）、`docker-compose.yml`（app + mysql:8.0，`sql/` 挂 initdb 自动建表，db healthy 后才起 app）、`.dockerignore`、`.env.example`；镜像 3.2GB；宿主机端口 8000/3307
+5. **容器化暴露的坑**：`chunks.embedding` 是 D16 手动 `ALTER TABLE` 加的、没写进 `03_chunks.sql`，全新库直接 `Unknown column 'embedding'` → 已补进建表脚本；教训：**建表脚本必须是唯一事实来源**
+6. **v2.4 Redis**：`core/cache.py`（同步 redis，fail-open 降级）、`core/limiter.py`（`INCR` 固定窗口，`/rag/ask` 每用户 10 次/分钟 → 429 `TOO_MANY_REQUESTS`）、RAG 答案缓存 TTL 300s（`cached` 字段）；compose 加 `redis:7-alpine`；全库 **38 绿**
+7. **实测**：容器内注册→登录→上传→切片→向量化→RAG 问答全链路通过；同一问题第 2 次起 `cached: true`；同窗口第 11 次起 429
+
+### 求职现状（2026-12-14）
+- 简历 v1 已成稿：`E:\求职\简历_林凯涌.docx / .pdf`、`简历_v1.md`
+- 项目材料：`E:\求职\项目说明.md`、`openapi.json`、`代码快照.md`
+- 12-11 起在 BOSS 投递（期望：Python 后端，广州/深圳）；回音少，2 家回复“简历不符岗位”（疑岗位语言不匹配，JD 多为 Java）
+
+## 四、v2.5 从这里开始（混合检索）
+
+- **目标**：`/search` 升级成混合检索——向量路 + 关键词路各出 TopK，**RRF（倒数排名融合）** 合并
+- **关键词路（MySQL 全文索引）**：`ALTER TABLE chunks ADD FULLTEXT INDEX ft_content (content) WITH PARSER ngram`（ngram 支持中文）→ `MATCH(content) AGAINST(%s IN NATURAL LANGUAGE MODE)`
+- **向量路**：已有余弦 TopK（`services/search_service.py`）
+- **融合**：RRF：`∑ 1/(k + rank)`，k 常取 60；两路各取 20，融合后取 top_k
+- **验收**：5 问评测 Top1 仍 5/5；构造“关键词命中、语义相似度一般”的样例验证两路互补；`pytest` 全绿
+- **之后**：v2.6 Reranker（bge-reranker-base，约 1GB 模型）→ v2.7 Celery + PDF 解析
+- **欠账提醒**：无新欠账；`docs` 里 409/413/500 仍显示 *Undocumented*（可选 `responses=`，不阻塞）；Web 演示页与 PDF 解析放 v2.7+
 
 ### 欠账清单（到点我来提，不靠你记）
 
@@ -319,6 +338,13 @@
 76. **余弦相似度只看排序、不看绝对值**：中文无关句也常在 0.2–0.5，0.6 就已经算命中；用"第一名是不是对的那篇"当验收标准
 77. **模型天生爱“帮忙补充”**：RAG 的 system prompt 必须写死“只用资料、没有就说没有”，否则它会拿训练知识编答案
 78. **测试里不要调真模型**：`monkeypatch` 掉 `ask_chat`，测的是拼装与短路逻辑；真调既慢又贵还不稳定
+79. **建表脚本是唯一事实来源**：手动 `ALTER TABLE` 加的列必须同步回 `.sql`，否则全新库/容器一跑就 `Unknown column`（`embedding` 列就是活例）
+80. **Docker Desktop 是 per-user 安装**：`docker.exe` 在 `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin`，不在系统 PATH；旧终端要重开或手动补 PATH，凭据助手 `docker-credential-desktop` 也要在 PATH 里
+81. **Docker Hub 直连会超时**：在 `%USERPROFILE%\.docker\daemon.json` 加 `registry-mirrors`，重启 Docker Desktop 生效
+82. **initdb 只在空数据卷时执行**：改完 `sql/` 必须 `docker compose down -v` 重建，否则表结构不会更新
+83. **`docker compose` 输出走 stderr**：PowerShell 管道里会被当成错误，`$LASTEXITCODE` 也可能非 0，看文字 “Built/Started” 判断成功
+84. **固定窗口限流有边界问题**：紧挨分钟边界发两次 10 个请求能全过（实测遇到）；要严格限流得用滑动窗口/令牌桶
+85. **限流器要 fail-open**：Redis 挂了应放行并记 warning，而不是让整个服务 500
 
 ## 七、学习偏好（继续照这个来）
 
@@ -339,8 +365,8 @@
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 D19。
+> 读 `E:\python学习\PROGRESS.md`，我继续 v2.5 混合检索。
 
-**当前状态（2026-12-10 17:00）**：D1–D18 完成，**KnowFlow v1.0 功能验收全部打通**；`python -m pytest -q` **26 绿**；服务临时端口 **8022**（记得关）；最新 commit 见 `git log -1`。
+**当前状态（2026-12-14 17:30）**：在分支 `v2`；v2.1–v2.4 完成（JWT、接口认证、Docker、Redis）；`python -m pytest -q` **38 绿**；容器栈在跑（`docker compose ps`：app / db / redis 都 healthy，端口 8000/3307/6379）；最新 commit 见 `git log -1`。
 
-D19 是求职日：简历成稿 + 讲解稿 + 投递清单，代码封版（只允许改 README 和明显 bug）。
+v2.5 开工前先确认：`pytest -q` 38 绿、`docker compose ps` 三服务 healthy。
