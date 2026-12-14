@@ -208,18 +208,18 @@
 
 | 文件 | 内容 | 状态 |
 |---|---|---|
-| `E:\python学习\01_基础语法.md` | 变量/类型、字符串、列表、字典、条件、循环 | 已学完，待复习 |
-| `E:\python学习\02_函数与文件.md` | 函数、文件读写、异常、模块 | 已学完 |
-| `E:\python学习\03_命令行与数据格式.md` | `sys.argv`、lambda/sorted、JSON、异常进阶、pathlib 与编码 | 全册学完 |
+| `E:\python学习\notes\01_基础语法.md` | 变量/类型、字符串、列表、字典、条件、循环 | 已学完，待复习 |
+| `E:\python学习\notes\02_函数与文件.md` | 函数、文件读写、异常、模块 | 已学完 |
+| `E:\python学习\notes\03_命令行与数据格式.md` | `sys.argv`、lambda/sorted、JSON、异常进阶、pathlib 与编码 | 全册学完 |
 | `E:\python学习\README.md` | 项目说明（GitHub 首页展示） | 已更新到 D13（统一错误格式表/目录树/进度） |
-| `E:\python学习\textstat.py` | D2 验收作品 + `--json` | 可用 |
-| `E:\python学习\day02_practice.py` / `day03_practice.py` | 练习 | 已跑通 |
-| `E:\python学习\day03_paths.py` / `day03_encoding.py` | 路径 / 编码实验 | 已跑通 |
-| `E:\python学习\day06_yield.py` | `yield` 三个练习 | 已跑通 |
-| `E:\python学习\day06_httpx.py` | httpx 请求本地服务三例 | 已跑通 |
-| `E:\python学习\day07_decorator.py` | 计时装饰器练习（wraps + args/kwargs + perf_counter） | 已跑通 |
-| `E:\python学习\day14_concurrency.py` | 3 并发打 `/ask` 的验证脚本（`trust_env=False` 绕开系统代理） | 已跑通（200×3，5.7s） |
-| `E:\python学习\pkg_demo\` + `pkg_demo_main.py` | 包与模块练习 | 已跑通，已提交 |
+| `E:\python学习\learning\textstat.py` | D2 验收作品 + `--json` | 可用 |
+| `E:\python学习\learning\day02_practice.py` / `day03_practice.py` | 练习 | 已跑通 |
+| `E:\python学习\learning\day03_paths.py` / `day03_encoding.py` | 路径 / 编码实验 | 已跑通 |
+| `E:\python学习\learning\day06_yield.py` | `yield` 三个练习 | 已跑通 |
+| `E:\python学习\learning\day06_httpx.py` | httpx 请求本地服务三例 | 已跑通 |
+| `E:\python学习\learning\day07_decorator.py` | 计时装饰器练习（wraps + args/kwargs + perf_counter） | 已跑通 |
+| `E:\python学习\learning\day14_concurrency.py` | 3 并发打 `/ask` 的验证脚本（`trust_env=False` 绕开系统代理） | 已跑通（200×3，5.7s） |
+| `E:\python学习\learning\pkg_demo\` + `pkg_demo_main.py` | 包与模块练习 | 已跑通，已提交 |
 | `E:\python学习\fastapi_demo\app.py` | 21 行：创建 app、注册 3 个异常处理器 + 日志中间件、include_router×5 | D8 拆完，D13 加中间件与处理器 |
 | `E:\python学习\fastapi_demo\core\` | `config.py`（load_dotenv + DEEPSEEK_KEY + DB_* 五项）、`errors.py`（error_response 统一出口）、`exceptions.py`（loc_to_str + 422/HTTPException/500 三个 handler）、`logging.py`（basicConfig + 请求日志中间件） | D8 建，D9 加 DB 配置，D13 加 errors/logging |
 | `E:\python学习\fastapi_demo\db.py` | `get_connection()`：autocommit=False + DictCursor | D10 新建 |

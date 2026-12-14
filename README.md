@@ -76,7 +76,7 @@ fastapi_demo/
 └── requirements.txt    # 依赖清单（pip freeze）
 ```
 
-仓库根目录另有：`.env`（本地密钥，不进入仓库）、`sql/`（建表 DDL）、D1–D18 的学习笔记与练习脚本（`01_*.md` ~ `03_*.md`、`day*_*.py`）。
+仓库根目录另有：`.env`（本地密钥，不进入仓库）、`sql/`（建表 DDL）、`notes/`（D1–D18 学习笔记）、`learning/`（练习脚本与示例数据）。
 
 ## 安装与运行
 
