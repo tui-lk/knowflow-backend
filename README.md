@@ -21,10 +21,12 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 | uvicorn | 0.54 | ASGI 服务器 |
 | httpx | 0.29 | 调用大模型 API |
 | PyMySQL | 1.2 | MySQL 驱动 |
-| sentence-transformers | 6.3 | 文本向量化（`BAAI/bge-small-zh-v1.5`，512 维） |
+| sentence-transformers | 6.3 | 文本向量化（`BAAI/bge-small-zh-v1.5`）与重排序（`BAAI/bge-reranker-base`） |
 | torch | 2.15 | 本地推理后端（CPU 版） |
-| Docker | 29.x + Compose v5 | 容器化部署（app + MySQL + Redis） |
-| Redis | 8.2 | 接口限流（固定窗口）与 RAG 答案缓存 |
+| Celery | 5.7 | 异步任务队列（切片 + 向量化） |
+| pypdf | 7.3 | PDF 文本提取 |
+| Docker | 29.x + Compose v5 | 容器化部署（app + worker + MySQL + Redis） |
+| Redis | 8.2 | 接口限流、RAG 答案缓存、Celery broker/result backend |
 | PyJWT | 2.15 | JWT 签发与校验（`/auth/*`） |
 | python-dotenv | 1.2 | 读取 `.env` 配置 |
 
@@ -32,7 +34,9 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 
 ```
 fastapi_demo/
-├── app.py              # 入口：创建 app、注册异常处理器与中间件、收编 5 个 router
+├── app.py              # 入口：创建 app、注册异常处理器与中间件、收编 8 个 router
+├── celery_app.py       # Celery 应用：Redis broker/backend + 任务注册
+├── tasks.py            # process_document 任务 + enqueue_process
 ├── db.py               # 数据库连接统一入口（autocommit=False + DictCursor）
 ├── core/
 │   ├── config.py       # load_dotenv + DEEPSEEK_KEY + DB_* 配置
@@ -51,6 +55,7 @@ fastapi_demo/
 │   ├── documents_service.py  # 算哈希、查重、插入，重复抛 DocumentDuplicateError
 │   ├── chunk_service.py      # split_text 切片 + chunk_document 读文档切分落库
 │   ├── embedding_service.py  # bge 模型懒加载单例 + embed_texts / embed_document
+│   ├── pdf_service.py        # PDF 文本提取（校验魔数/加密/空文本层）
 │   ├── search_service.py     # 混合检索：向量 + 全文（ngram）→ RRF → reranker
 │   ├── rerank_service.py     # bge-reranker-base CrossEncoder 懒加载 + rerank
 │   ├── rag_service.py        # 检索 + 拼 Prompt + 调模型 + 返回引用
@@ -64,20 +69,25 @@ fastapi_demo/
 │   ├── demo.py         # /、/hello、/sum、/echo、/echo2
 │   ├── order.py        # /order、/checkout
 │   ├── ask.py          # /ask
-│   ├── documents.py    # /documents、/documents/{id}/chunks、/documents/{id}/embeddings
+│   ├── documents.py    # 文档上传、PDF 上传、异步处理、任务状态、切片、向量化
 │   ├── search.py       # /search
 │   ├── rag.py          # /rag/ask
 │   └── chat.py         # /chat
 ├── tests/
-│   ├── test_documents.py     # 201 / 409 / 422 三个用例
-│   ├── test_chat.py          # 404 / 422 / 413 / 500 四个用例
+│   ├── test_documents.py     # 201 / 409 / 422 / 401 四个用例
+│   ├── test_chat.py          # 404 / 422 / 413 / 500 / 401 五个用例
 │   ├── test_chunk.py         # 切片函数 6 个用例（纯函数，不碰库）
 │   ├── test_chunks_api.py    # 切片接口 200 / 404 / 幂等 三个用例
 │   ├── test_embeddings_api.py # 向量化 512 维 / 404 / 未切片 count 0
 │   ├── test_search_api.py    # 混合检索命中 / 关键词路 / top_k / 422 / 空库
 │   ├── test_search_service.py # RRF 融合 / 去重 / top_k / 两路候选数 / 接 rerank
 │   ├── test_rerank_service.py # rerank 排序 / top_k / 空候选不加载模型
-│   └── test_rag.py           # 引用编号 / 空资料不调模型 / 来源透传
+│   ├── test_rag.py           # 引用编号 / 空资料不调模型 / 来源透传
+│   ├── test_auth.py          # 注册/登录/重复/错密码/无 token
+│   ├── test_cache_limiter.py # 限流窗口 / 429 / 缓存读写
+│   ├── test_pdf_api.py       # PDF 提取/默认标题/重复/坏文件/413/401
+│   ├── test_async_tasks.py   # 202 入队 / 404 / 任务状态 SUCCESS/FAILURE/PENDING
+│   └── test_tasks.py         # 任务状态 processing→ready / failed
 ├── day06_llm.py        # 调用大模型的最小客户端
 ├── v25_verify_hybrid.py # v2.5 验收：5 问 Top1 + 两路互补
 ├── v26_verify_rerank.py # v2.6 验收：混合检索 + reranker，5 问 Top1
@@ -101,11 +111,15 @@ python -m venv .venv
 # 3. 在仓库根目录建 .env 并写入密钥（load_dotenv 会从 fastapi_demo 向上查找）
 #    DEEPSEEK_API_KEY=sk-xxxxxxxx
 
-# 4. 启动
+# 4. 启动 API
 .\.venv\Scripts\python.exe -m uvicorn app:app --reload
+
+# 5. 另开一个终端启动 Celery worker（先保证 Redis 在跑）
+#    Windows 用 --pool=solo，Linux/容器用默认 prefork 即可
+.\.venv\Scripts\python.exe -m celery -A celery_app worker --loglevel=info --pool=solo
 ```
 
-首次调用向量化接口时会自动下载模型权重（`BAAI/bge-small-zh-v1.5`，约 100 MB，缓存在 `~/.cache/huggingface`），不需要手动下载。国内直连 HuggingFace 不稳时先设镜像：
+首次调用向量化接口时会自动下载模型权重（`BAAI/bge-small-zh-v1.5`，约 100 MB，缓存在 `~/.cache/huggingface`）；首次调用 `/search` 或 `/rag/ask` 还会下载 reranker（`BAAI/bge-reranker-base`，约 1.1 GB）。不需要手动下载。国内直连 HuggingFace 不稳时先设镜像：
 
 ```powershell
 $env:HF_ENDPOINT = "https://hf-mirror.com"
@@ -118,18 +132,20 @@ $env:HF_ENDPOINT = "https://hf-mirror.com"
 
 ## Docker 部署
 
-本地跑 MySQL 嫌麻烦的话，一条命令起整套（应用 + MySQL）：
+本地跑 MySQL/Redis 嫌麻烦的话，一条命令起整套（应用 + Celery worker + MySQL + Redis）：
 
 ```powershell
 copy .env.example .env    # 然后填入 DEEPSEEK_API_KEY / DB_PASSWORD / JWT_SECRET
 docker compose up -d --build
-docker compose ps         # app / db 都应是 Up，db 显示 healthy
+docker compose ps         # app / worker / db / redis 都应是 Up，db/redis 显示 healthy
 docker compose logs -f app
+docker compose logs -f worker
 ```
 
 - 应用地址：<http://127.0.0.1:8000/docs>，MySQL 映射到宿主机 `3307`；
 - **首次启动自动建表**：`sql/` 挂载到 MySQL 的 `docker-entrypoint-initdb.d`，按 `01~04` 顺序执行；
-- **首次调用向量化接口**会在容器内下载 bge 模型（约 100 MB），缓存在 `hf_cache` 卷里，重建容器不用重下；
+- **模型缓存**：bge 向量模型（约 100 MB）和 reranker（约 1.1 GB）都缓存在 `hf_cache` 卷里，重建容器不用重下；
+- **异步任务**：PDF 上传后返回 202 + `task_id`，要轮询 `GET /tasks/{task_id}` 看 `PENDING → STARTED → SUCCESS`；
 - 常用命令：`docker compose down`（停）、`docker compose down -v`（连数据库数据一起删）。
 
 镜像约 3.2 GB，主要是 `torch` + `transformers`；构建时先装 CPU 版 torch，比 CUDA 版小 3~4 倍。
@@ -149,8 +165,11 @@ docker compose logs -f app
 | POST | `/auth/login` | 200 | 登录，返回 JWT `access_token` |
 | GET | `/auth/me` | 200 | 当前登录用户（需 `Authorization: Bearer <token>`） |
 | POST | `/ask` | 200 | 调用 DeepSeek 完成问答（需登录） |
-| POST | `/documents` | 201 | 上传文档入库；内容重复返回 409（需登录） |
-| POST | `/documents/{id}/chunks` | 200 | 对已入库文档切片并落库；重复调用幂等，文档不存在 404（需登录） |
+| POST | `/documents` | 201 | 上传文本并同步入库；内容重复返回 409（需登录） |
+| POST | `/documents/pdf` | 202 | multipart 上传 PDF（≤20MB）→ 解析文本 → 建库 → 入队切片+向量化；返回 `doc_id / task_id / status`（需登录） |
+| POST | `/documents/{id}/process` | 202 | 把已入库文档重新入队做切片+向量化，返回 `task_id`；文档不存在 404（需登录） |
+| GET | `/tasks/{task_id}` | 200 | 查任务状态：`PENDING / STARTED / SUCCESS / FAILURE`，成功时带 `result`（需登录） |
+| POST | `/documents/{id}/chunks` | 200 | 对已入库文档同步切片并落库；重复调用幂等，文档不存在 404（需登录） |
 | POST | `/documents/{id}/embeddings` | 200 | 对文档所有片段算向量并写回（512 维，归一化）；未切片返回 `count: 0`（需登录） |
 | POST | `/search` | 200 | `{"question": "...", "top_k": 3}` → 混合检索：向量 + MySQL 全文（ngram）各取 20 候选 → RRF → reranker 精排 → top_k；`score` 为 reranker 分数（0~1，需登录） |
 | POST | `/rag/ask` | 200 | `{"question": "...", "top_k": 3}` → 基于检索资料作答，返回 `answer` 与 `sources`；同问题 5 分钟内走缓存（`cached: true`）；每用户每分钟 10 次，超限 429 |
@@ -231,5 +250,6 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | v2.4 | Redis 限流（`/rag/ask` 每用户 10 次/分钟）+ RAG 答案缓存（TTL 5 分钟） | 完成 |
 | v2.5 | 混合检索：MySQL FULLTEXT（ngram）关键词路 + 向量路 + RRF 融合 | 完成 |
 | v2.6 | Reranker：bge-reranker-base 精排（RRF 选 20 条 → CrossEncoder → top_k） | 完成 |
+| v2.7 | Celery 异步任务（切片+向量化）+ PDF 解析/上传 + 任务状态查询 | 完成 |
 
-后续：v2.7 Celery + PDF 解析 → 求职投递。
+后续：求职投递；Web 演示页可选。

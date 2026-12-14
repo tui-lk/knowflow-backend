@@ -11,6 +11,10 @@ class DocumentDuplicateError(Exception):
         super().__init__(f"document exists: {existing_id}")
 
 
+def get_document(doc_id):
+    return find_by_id(doc_id)
+
+
 def create_document(title, content, source=None, file_type=None):
     content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
 

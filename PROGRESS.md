@@ -1,14 +1,14 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-12-14 17:52
+> 最后更新：2026-12-14 18:03
 
 ## 一、目标与计划
 
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D18 已完成（v1.0 封版）。12-10 起进入 **v2.0 升级**，当前在分支 `v2`：v2.1–v2.6 完成（JWT / 接口认证 / Docker / Redis / 混合检索 / Reranker），下一步 v2.7 Celery + PDF 解析
+- **进度**：D1–D18 已完成（v1.0 封版）。12-10 起进入 **v2.0 升级**，当前在分支 `v2`：v2.1–v2.7 全部完成（JWT / 接口认证 / Docker / Redis / 混合检索 / Reranker / Celery + PDF）。**v2.0 升级完成**，下一步求职投递/Web 演示页
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -28,7 +28,7 @@
 | Redis | 由 compose 提供 `redis:7-alpine`，宿主机端口 6379 |
 | 网络 | 需开梯子（全局模式）；git 直连 github.com 会 `Connection was reset`，clone 容易失败，必要时用 ZIP 下载 |
 | 代理 | Clash 系统代理 `127.0.0.1:7897`（WinINET，写在注册表）；httpx 在 Windows 会读它，且**不跳过 localhost** |
-| 项目依赖 | fastapi 0.165 / pydantic 2.14.4 / uvicorn 0.54 / httpx 0.29 / python-dotenv 1.2.4 |
+| 项目依赖 | fastapi 0.165 / pydantic 2.14.4 / uvicorn 0.54 / httpx 0.29 / python-dotenv 1.2.4 / celery 5.7 / pypdf 7.3 / python-multipart 0.0.34 |
 | 密钥 | `.env` 放仓库根 `E:\python学习\.env`（`load_dotenv` 会从 `fastapi_demo` 往上找），已被 `.gitignore` 忽略 |
 
 ## 三、已完成
@@ -193,18 +193,18 @@
 8. **v2.5 混合检索**：`sql/03_chunks.sql` 加 `FULLTEXT KEY ft_content (content) WITH PARSER ngram`（本地 3306 与容器 3307 各手动 `ALTER TABLE` 一次，initdb 不会重跑）；`dao/chunks_dao.py` 加 `keyword_search`（`MATCH(content) AGAINST(%s IN NATURAL LANGUAGE MODE)`）；`services/search_service.py` 拆成 `vector_search` / `keyword_hits` / `rrf_fuse` / `search`，两路各取 20 候选，RRF `k=60`，按 `(doc_id, idx)` 去重，`score=Σ1/(60+rank)`；`/search` 与 `/rag/ask` 自动走混合结果，`score` 从余弦变为 RRF 分数。`v25_verify_hybrid.py`：5 问 Top1 **5/5**；互补样例“QX-7742 的报销流程是什么？”向量路目标第 3 → 关键词路第 1 → RRF 后第 1。pytest **43 绿**；容器已重建并实测 `/search` 200。
 9. **旧验收脚本补鉴权**：新增 `verify_common.py`（`verified_client` 上下文管理器：注册临时用户 → 登录 → 给 httpx.Client 加 Authorization → 退出删用户）；`day15_verify_chunk.py`、`day16_verify_embedding.py`、`day17_verify_search.py`、`day18_verify_rag.py` 已改用它，8022 实测全过（day15 5 PASS、day16 6 PASS、day17 5/5、day18 4 PASS）；`day16_probe_embedding.py` / `day16_similarity.py` 不经过接口未动。
 10. **v2.6 Reranker**：新增 `services/rerank_service.py`（CrossEncoder `BAAI/bge-reranker-base` 懒加载 + `rerank`；num_labels=1 时 predict 自带 sigmoid，分数 0~1）；`search_service.search` 改为 RRF 选 20 条 → rerank → top_k；接口结构不变，`score` 从 RRF 分数变为 reranker 分数；测试新增 `test_rerank_service.py` 3 个用例、`test_search_api.py` 用 monkeypatch 避免加载 1GB 模型，全库 **46 绿**；`v26_verify_rerank.py` 真模型验收：5 问 Top1 **5/5**、score 0~1 降序、模型缓存后加载 5.34s、单次检索均值 0.591s；`v25_verify_hybrid.py` 加严为 9 项 PASS（RRF 与 reranker 各查一次）。容器已重建并把 1.1GB 模型缓存放进 `hf_cache` 卷，容器内 `/search` 返回 200、top1 score **0.946**（reranker 生效）。
+11. **v2.7 Celery + PDF**：新增 `celery_app.py`（Redis 作 broker/result backend，`task_track_started`）、`tasks.py`（`process_document` 切片→向量化，状态 `processing → ready / failed`；`enqueue_process` 返回 task_id）、`services/pdf_service.py`（pypdf 提取文本，校验 `%PDF`/加密/空文本层）；`routers/documents.py` 新增 `POST /documents/pdf`（202，解析→建库→入队）、`POST /documents/{id}/process`（202）、`GET /tasks/{task_id}`（状态/结果，失败不泄露异常）；`documents.status` 增加 `processing/ready/failed`；compose 增加 `worker` 服务；依赖加 celery 5.7 / pypdf 7.3 / python-multipart 0.0.34。测试 **59 绿**；容器重建后实测 PDF 上传→worker→SUCCESS，文档 `status=ready`、1 个 chunk、embedding 2048B，`/search` 命中 score **1.0**。
 
 ### 求职现状（2026-12-14）
 - 简历 v1 已成稿：`E:\求职\简历_林凯涌.docx / .pdf`、`简历_v1.md`
 - 项目材料：`E:\求职\项目说明.md`、`openapi.json`、`代码快照.md`
 - 12-11 起在 BOSS 投递（期望：Python 后端，广州/深圳）；回音少，2 家回复“简历不符岗位”（疑岗位语言不匹配，JD 多为 Java）
 
-## 四、v2.7 从这里开始（Celery + PDF 解析）
+## 四、v2.0 升级完成（v2.7 Celery + PDF）
 
-- **v2.6 已完成**：见上方 v2 升级记录第 10 条；`/search` 最终段已是 reranker，`score` 为 reranker 分数
-- **下一步 v2.7**：Celery + PDF 解析；具体拆分下一步和用户确认
-- **之后**：求职投递；Web 演示页也放 v2.7+
-- **欠账提醒**：无新欠账；`docs` 里 409/413/500 仍显示 *Undocumented*（可选 `responses=`，不阻塞）
+- **v2.7 已完成**：见上方 v2 升级记录第 11 条；v2.1–v2.7 全部完成
+- **剩余可选**：Web 演示页、重导 `openapi.json` / 代码快照、`docs` 里 409/413/500 的 `responses=` 文档、旧验收脚本维护
+- **接下来**：求职投递 / 面试准备
 
 ### 欠账清单（到点我来提，不靠你记）
 
@@ -230,7 +230,7 @@
 | `E:\python学习\notes\01_基础语法.md` | 变量/类型、字符串、列表、字典、条件、循环 | 已学完，待复习 |
 | `E:\python学习\notes\02_函数与文件.md` | 函数、文件读写、异常、模块 | 已学完 |
 | `E:\python学习\notes\03_命令行与数据格式.md` | `sys.argv`、lambda/sorted、JSON、异常进阶、pathlib 与编码 | 全册学完 |
-| `E:\python学习\README.md` | 项目说明（GitHub 首页展示） | 已补 v2.6 reranker 接口说明与进度 |
+| `E:\python学习\README.md` | 项目说明（GitHub 首页展示） | 已补 v2.7 PDF/Celery 接口说明与进度 |
 | `E:\python学习\learning\textstat.py` | D2 验收作品 + `--json` | 可用 |
 | `E:\python学习\learning\day02_practice.py` / `day03_practice.py` | 练习 | 已跑通 |
 | `E:\python学习\learning\day03_paths.py` / `day03_encoding.py` | 路径 / 编码实验 | 已跑通 |
@@ -239,7 +239,9 @@
 | `E:\python学习\learning\day07_decorator.py` | 计时装饰器练习（wraps + args/kwargs + perf_counter） | 已跑通 |
 | `E:\python学习\learning\day14_concurrency.py` | 3 并发打 `/ask` 的验证脚本（`trust_env=False` 绕开系统代理） | 已跑通（200×3，5.7s） |
 | `E:\python学习\learning\pkg_demo\` + `pkg_demo_main.py` | 包与模块练习 | 已跑通，已提交 |
-| `E:\python学习\fastapi_demo\app.py` | 21 行：创建 app、注册 3 个异常处理器 + 日志中间件、include_router×5 | D8 拆完，D13 加中间件与处理器 |
+| `E:\python学习\fastapi_demo\app.py` | 创建 app、注册 3 个异常处理器 + 日志中间件、include_router×8 | D8 拆完，D13 加中间件与处理器 |
+| `E:\python学习\fastapi_demo\celery_app.py` / `tasks.py` | Celery 应用（Redis broker/backend）+ `process_document` 任务（切片/向量化/状态）+ `enqueue_process` | v2.7 新建 |
+| `E:\python学习\fastapi_demo\services\pdf_service.py` | PDF 文本提取：校验 `%PDF`、加密、空文本层 | v2.7 新建 |
 | `E:\python学习\fastapi_demo\core\` | `config.py`（load_dotenv + DEEPSEEK_KEY + DB_* 五项）、`errors.py`（error_response 统一出口）、`exceptions.py`（loc_to_str + 422/HTTPException/500 三个 handler）、`logging.py`（basicConfig + 请求日志中间件） | D8 建，D9 加 DB 配置，D13 加 errors/logging |
 | `E:\python学习\fastapi_demo\db.py` | `get_connection()`：autocommit=False + DictCursor | D10 新建 |
 | `E:\python学习\fastapi_demo\db_test.py` | 连库探针：打印 VERSION/DATABASE/USER | D9 新建，可删 |
@@ -247,10 +249,10 @@
 | `E:\python学习\sql\02_sessions_messages.sql` | `sessions` / `messages` 建表 DDL（外键 + 级联 + 复合索引） | D11 新建 |
 | `E:\python学习\sql\03_chunks.sql` | `chunks` 建表 DDL（唯一键 `(doc_id, idx)` + 外键级联 + FULLTEXT `ft_content` ngram） | D15 新建，v2.5 加全文索引 |
 | `E:\python学习\fastapi_demo\models\` | `order.py`、`ask.py`、`document.py`、`chat.py`（ChatIn / ChatOut） | D8/D10/D11 |
-| `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chunk_service`（`split_text` 切片 + `chunk_document` 落库）、`embedding_service`（bge 懒加载 + `embed_texts` / `embed_document`）、`search_service`（向量 + 关键词 + RRF → reranker）、`rerank_service`（bge-reranker-base 懒加载 + `rerank`）、`chat_service`、`token_utils`（估算 + 截断） | D8 起，D15 chunk，D16 embedding，D17 search，v2.5 混合检索，v2.6 reranker |
+| `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chunk_service`（`split_text` 切片 + `chunk_document` 落库）、`embedding_service`（bge 懒加载 + `embed_texts` / `embed_document`）、`pdf_service`（PDF 文本提取）、`search_service`（向量 + 关键词 + RRF → reranker）、`rerank_service`（bge-reranker-base 懒加载 + `rerank`）、`chat_service`、`token_utils`（估算 + 截断） | D8 起，D15 chunk，D16 embedding，D17 search，v2.5 混合检索，v2.6 reranker，v2.7 PDF |
 | `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`；`chunks_dao.py`（`replace_chunks` 同事务删+插 / `list_by_doc` / `keyword_search`）；`chat_dao.py`（会话 + 消息四个函数） | D10 起，D15 加 chunks_dao，v2.5 加 keyword_search |
-| `E:\python学习\fastapi_demo\routers\` | `demo` / `order` / `ask` / `documents` / `chat` 五个 `APIRouter` | D8/D10/D11 |
-| `E:\python学习\fastapi_demo\tests\` | `test_documents.py` 4 + `test_chat.py` 5 + `test_chunk.py` 6（函数级）+ `test_chunks_api.py` 3 + `test_embeddings_api.py` 3 + `test_search_api.py` 6 + `test_search_service.py` 4（函数级）+ `test_rerank_service.py` 3（函数级）+ `test_rag.py` 3 + `test_auth.py` 5 + `test_cache_limiter.py` 4，共 **46 个用例** | D10 起；D18 时 26，v2.1–v2.6 补到 46 |
+| `E:\python学习\fastapi_demo\routers\` | `demo` / `order` / `ask` / `documents`（含 PDF/任务状态）/ `chat` / `search` / `rag` / `auth` 共八个 `APIRouter` | D8/D10/D11，v2.7 扩 documents |
+| `E:\python学习\fastapi_demo\tests\` | `test_documents.py` 4 + `test_chat.py` 5 + `test_chunk.py` 6（函数级）+ `test_chunks_api.py` 3 + `test_embeddings_api.py` 3 + `test_search_api.py` 6 + `test_search_service.py` 4（函数级）+ `test_rerank_service.py` 3（函数级）+ `test_rag.py` 3 + `test_auth.py` 5 + `test_cache_limiter.py` 4 + `test_pdf_api.py` 6 + `test_async_tasks.py` 5 + `test_tasks.py` 2，共 **59 个用例** | D10 起；D18 时 26，v2.1–v2.7 补到 59 |
 | `E:\python学习\fastapi_demo\day15_verify_chunk.py` | 切片端到端验证脚本：上传→切→再切→查库→删，打印 PASS/FAIL | 已跑通（5 行 PASS） |
 | `E:\python学习\fastapi_demo\day16_probe_embedding.py` / `day16_similarity.py` / `day16_verify_embedding.py` | 模型探针 / 三句话相似度 / 向量化端到端验证 | 已跑通（512 维、0.8664 > 0.2597、6 行 PASS） |
 | `E:\python学习\fastapi_demo\day17_verify_search.py` | 检索评测脚本：3 篇文档 + 5 个问题，看命中率 | 已跑通（5/5 第一名命中） |
@@ -259,7 +261,7 @@
 | `E:\python学习\fastapi_demo\v26_verify_rerank.py` | v2.6 验收：混合检索 + reranker 真模型，5 问 Top1 + score 校验 + 耗时 | 已跑通（10 行 PASS） |
 | `E:\python学习\fastapi_demo\verify_common.py` | 验收脚本共用：临时用户注册/登录 + Authorization + 退出自动删用户 | 新增，day15–day18 已接入 |
 | `E:\python学习\fastapi_demo\day06_llm.py` | 调用 DeepSeek 的最小客户端 | 已跑通 |
-| `E:\python学习\fastapi_demo\requirements.txt` | 依赖快照 | 已含 httpx |
+| `E:\python学习\fastapi_demo\requirements.txt` | 依赖快照（pip freeze） | 已含 celery / pypdf / python-multipart |
 
 ## 六、容易错的（复习重点）
 
@@ -357,6 +359,12 @@
 92. **`score` 语义又变了**：v2.6 后 `/search`、`/rag/ask` 的 `score` 是 reranker 分数，不是 RRF；前端/RAG 若要原始分需另加字段
 93. **测试里不要加载 1GB 模型**：`test_search_api.py` 用 monkeypatch 把 `search_service.rerank` 换成 identity；真模型只在 `v26_verify_rerank.py` 验收时加载
 94. **HuggingFace 下载要走代理**：本机 `huggingface_hub` 的 httpx2 不吃 Windows 注册表代理，1.1GB 模型会卡在 0 字节；设 `HTTP_PROXY/HTTPS_PROXY=http://127.0.0.1:7897`（再加 `HF_HUB_DISABLE_XET=1`）才下得动
+95. **`UploadFile` / `Form` 依赖 `python-multipart`**：漏装时 FastAPI 启动就报错，不是等请求才 422
+96. **PDF 上传是异步的**：返回 202 + `task_id`，不要按 201 处理；要轮询 `GET /tasks/{task_id}` 到 `SUCCESS / FAILURE`
+97. **Celery worker 在 Windows 用 `--pool=solo`**：容器/Linux 用默认 prefork；compose 里 `--concurrency=1` 避免模型被加载多份
+98. **`celery -A celery_app` 找的是模块里的 `app` 别名**：只定义 `celery_app` 变量会找不到，所以 `celery_app.py` 末尾有 `app = celery_app`
+99. **任务失败不要把异常回给客户端**：`/tasks/{id}` 对 `FAILURE` 只给 `state`，`result` 设 None；细节看 worker 日志
+100. **任务状态和文档状态是两套**：Celery 的 `state` 是 `PENDING/STARTED/SUCCESS/FAILURE`，`documents.status` 是 `uploaded/processing/ready/failed`；排查时两边都看
 
 ## 七、学习偏好（继续照这个来）
 
@@ -377,8 +385,8 @@
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 v2.7 Celery + PDF 解析。
+> 读 `E:\python学习\PROGRESS.md`，v2.0 做完了，我继续准备 Web 演示页和求职材料。
 
-**当前状态（2026-12-14 17:52）**：在分支 `v2`；v2.1–v2.6 完成（JWT、接口认证、Docker、Redis、混合检索、Reranker）；`python -m pytest -q` **46 绿**；容器已重建，app / db / redis 在跑（端口 8000/3307/6379；app 没配 healthcheck，只显示 Up）；reranker 的 1.1GB 缓存已放进 `hf_cache` 卷，容器内 `/search` 实测 top1 score 0.946；最新 commit 见 `git log -1`。
+**当前状态（2026-12-14 18:03）**：在分支 `v2`；v2.1–v2.7 全部完成（JWT、接口认证、Docker、Redis、混合检索、Reranker、Celery + PDF）；`python -m pytest -q` **59 绿**；容器已重建，app / worker / db / redis 在跑（端口 8000/3307/6379；worker 日志 ready，app/worker 没配 healthcheck，只显示 Up）；PDF→Celery→`status=ready` 已实测（1 chunk、embedding 2048B、`/search` 命中 score 1.0）；最新 commit 见 `git log -1`。
 
-v2.7 开工前先确认：`pytest -q` 46 绿、`docker compose ps` 三服务在跑。
+v2.0 升级已完成；下一步可选：Web 演示页 / 求职投递 / 面试准备。

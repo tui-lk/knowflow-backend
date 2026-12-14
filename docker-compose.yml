@@ -57,6 +57,28 @@ services:
       # 模型权重缓存在卷里，重建容器不用重新下载
       - hf_cache:/root/.cache/huggingface
 
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: knowflow-worker
+    command: celery -A celery_app worker --loglevel=info --concurrency=1
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-knowflow}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: knowflow
+      REDIS_URL: redis://redis:6379/0
+      HF_ENDPOINT: https://hf-mirror.com
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+
 volumes:
   db_data:
   hf_cache:

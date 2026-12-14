@@ -24,3 +24,15 @@ class EmbedOut(BaseModel):
     doc_id: int
     count: int
     dim: int
+
+
+class TaskOut(BaseModel):
+    doc_id: int
+    task_id: str
+    status: str
+
+
+class TaskStatusOut(BaseModel):
+    task_id: str
+    state: str
+    result: dict | None = None

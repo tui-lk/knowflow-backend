@@ -46,3 +46,20 @@ def find_by_hash(content_hash):
             return cur.fetchone()
     finally:
         conn.close()
+
+
+def update_status(doc_id, status):
+    """更新文档处理状态（uploaded / processing / ready / failed）。"""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE documents SET status = %s WHERE id = %s",
+                (status, doc_id),
+            )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
