@@ -23,7 +23,9 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 | PyMySQL | 1.2 | MySQL 驱动 |
 | sentence-transformers | 6.3 | 文本向量化（`BAAI/bge-small-zh-v1.5`，512 维） |
 | torch | 2.15 | 本地推理后端（CPU 版） |
-| Docker | 29.x + Compose v5 | 容器化部署（app + MySQL） |
+| Docker | 29.x + Compose v5 | 容器化部署（app + MySQL + Redis） |
+| Redis | 8.2 | 接口限流（固定窗口）与 RAG 答案缓存 |
+| PyJWT | 2.15 | JWT 签发与校验（`/auth/*`） |
 | python-dotenv | 1.2 | 读取 `.env` 配置 |
 
 ## 目录结构
@@ -137,13 +139,16 @@ docker compose logs -f app
 | POST | `/echo2` | 200 | Pydantic 模型校验示例 |
 | POST | `/order` | 200 | `response_model` 输出过滤示例 |
 | POST | `/checkout` | 201 | 嵌套模型（`list[Item]`）与求和示例 |
-| POST | `/ask` | 200 | 调用 DeepSeek 完成问答 |
-| POST | `/documents` | 201 | 上传文档入库；内容重复返回 409 |
-| POST | `/documents/{id}/chunks` | 200 | 对已入库文档切片并落库；重复调用幂等，文档不存在 404 |
-| POST | `/documents/{id}/embeddings` | 200 | 对文档所有片段算向量并写回（512 维，归一化）；未切片返回 `count: 0` |
-| POST | `/search` | 200 | `{"question": "...", "top_k": 3}` → 余弦 TopK 片段（含 doc_id / idx / score） |
-| POST | `/rag/ask` | 200 | `{"question": "...", "top_k": 3}` → 基于检索资料作答，返回 `answer` 与 `sources`；资料没有时明确说不知道 |
-| POST | `/chat` | 200 | 多轮对话；传 `session_id` 续上文，不传则新建会话；问题超长返回 413 |
+| POST | `/auth/register` | 201 | 注册（用户名唯一，密码 pbkdf2 加盐哈希） |
+| POST | `/auth/login` | 200 | 登录，返回 JWT `access_token` |
+| GET | `/auth/me` | 200 | 当前登录用户（需 `Authorization: Bearer <token>`） |
+| POST | `/ask` | 200 | 调用 DeepSeek 完成问答（需登录） |
+| POST | `/documents` | 201 | 上传文档入库；内容重复返回 409（需登录） |
+| POST | `/documents/{id}/chunks` | 200 | 对已入库文档切片并落库；重复调用幂等，文档不存在 404（需登录） |
+| POST | `/documents/{id}/embeddings` | 200 | 对文档所有片段算向量并写回（512 维，归一化）；未切片返回 `count: 0`（需登录） |
+| POST | `/search` | 200 | `{"question": "...", "top_k": 3}` → 余弦 TopK 片段（含 doc_id / idx / score）（需登录） |
+| POST | `/rag/ask` | 200 | `{"question": "...", "top_k": 3}` → 基于检索资料作答，返回 `answer` 与 `sources`；同问题 5 分钟内走缓存（`cached: true`）；每用户每分钟 10 次，超限 429 |
+| POST | `/chat` | 200 | 多轮对话；传 `session_id` 续上文，不传则新建会话；问题超长返回 413（需登录） |
 
 出错时所有接口返回同一套格式，404 / 409 / 413 / 422 / 500 都一样：
 
@@ -158,10 +163,13 @@ docker compose logs -f app
 
 | 状态码 | `code` | 场景 |
 |---|---|---|
+| 401 | `UNAUTHORIZED` | 未登录 / token 无效或过期 |
+| 403 | `FORBIDDEN` | 无权访问 |
 | 422 | `VALIDATION_ERROR` | 参数校验失败，`errors` 里带字段明细 |
 | 404 | `NOT_FOUND` | 资源不存在（含访问未知路径） |
 | 409 | `CONFLICT` | 重复上传等状态冲突 |
 | 413 | `PAYLOAD_TOO_LARGE` | 问题超长 |
+| 429 | `TOO_MANY_REQUESTS` | 触发限流（`/rag/ask` 每用户每分钟 10 次） |
 | 500 | `INTERNAL_ERROR` | 未捕获异常；细节只进日志，不回给客户端 |
 
 `ok` 恒为 `false`，`errors` 恒为数组（没有字段明细时是 `[]`）。
@@ -169,8 +177,10 @@ docker compose logs -f app
 ## 示例
 
 ```powershell
+# 先登录拿 token（见 /auth/login），再带上 Authorization
 curl.exe -X POST http://127.0.0.1:8000/ask `
   -H "Content-Type: application/json" `
+  -H "Authorization: Bearer <access_token>" `
   -d "{\"question\":\"what is FastAPI\"}"
 ```
 
@@ -205,4 +215,13 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | D17 | 检索：`/search` 余弦 TopK（归一化后点积）、5 问全中第一名 | 完成 |
 | D18 | RAG 问答：`/rag/ask`（检索增强 + 引用编号 + 防幻觉）、26 个测试 | 完成 |
 
-后续：简历成稿 → 投递 8–10 家 → 面试冲刺。PDF 解析与 Web 演示页排在 v1.1。
+### v2.0 升级（在 v1.0 基础上逐步演进）
+
+| 版本 | 内容 | 状态 |
+|---|---|---|
+| v2.1 | 用户体系 + JWT 认证（`/auth/register`、`/auth/login`、`/auth/me`） | 完成 |
+| v2.2 | 业务接口接入认证（无 token 返回 401） | 完成 |
+| v2.3 | Docker 化部署（Dockerfile + Compose：app + MySQL） | 完成 |
+| v2.4 | Redis 限流（`/rag/ask` 每用户 10 次/分钟）+ RAG 答案缓存（TTL 5 分钟） | 完成 |
+
+后续：v2.5 混合检索（全文 + 向量 + RRF 融合）→ v2.6 Reranker → 求职投递。

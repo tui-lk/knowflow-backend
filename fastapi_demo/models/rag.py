@@ -16,3 +16,4 @@ class SourceOut(BaseModel):
 class RagOut(BaseModel):
     answer: str
     sources: list[SourceOut]
+    cached: bool = False
