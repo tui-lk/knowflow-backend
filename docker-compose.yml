@@ -1,0 +1,48 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: knowflow-db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: knowflow
+      MYSQL_USER: ${DB_USER:-knowflow}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - db_data:/var/lib/mysql
+      # 首次启动自动执行 01~04 建表脚本（按文件名顺序）
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "3307:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: knowflow-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-knowflow}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: knowflow
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+      JWT_SECRET: ${JWT_SECRET}
+      HF_ENDPOINT: https://hf-mirror.com
+    ports:
+      - "8000:8000"
+    volumes:
+      # 模型权重缓存在卷里，重建容器不用重新下载
+      - hf_cache:/root/.cache/huggingface
+
+volumes:
+  db_data:
+  hf_cache:

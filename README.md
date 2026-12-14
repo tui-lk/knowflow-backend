@@ -23,6 +23,7 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 | PyMySQL | 1.2 | MySQL 驱动 |
 | sentence-transformers | 6.3 | 文本向量化（`BAAI/bge-small-zh-v1.5`，512 维） |
 | torch | 2.15 | 本地推理后端（CPU 版） |
+| Docker | 29.x + Compose v5 | 容器化部署（app + MySQL） |
 | python-dotenv | 1.2 | 读取 `.env` 配置 |
 
 ## 目录结构
@@ -76,7 +77,7 @@ fastapi_demo/
 └── requirements.txt    # 依赖清单（pip freeze）
 ```
 
-仓库根目录另有：`.env`（本地密钥，不进入仓库）、`sql/`（建表 DDL）、`notes/`（D1–D18 学习笔记）、`learning/`（练习脚本与示例数据）。
+仓库根目录另有：`.env`（本地密钥，不进入仓库）、`.env.example`（变量模板）、`sql/`（建表 DDL）、`notes/`（D1–D18 学习笔记）、`learning/`（练习脚本与示例数据）、`Dockerfile` 与 `docker-compose.yml`（容器化部署）。
 
 ## 安装与运行
 
@@ -106,6 +107,24 @@ $env:HF_ENDPOINT = "https://hf-mirror.com"
 
 - 交互式文档：<http://127.0.0.1:8000/docs>
 - OpenAPI JSON：<http://127.0.0.1:8000/openapi.json>
+
+## Docker 部署
+
+本地跑 MySQL 嫌麻烦的话，一条命令起整套（应用 + MySQL）：
+
+```powershell
+copy .env.example .env    # 然后填入 DEEPSEEK_API_KEY / DB_PASSWORD / JWT_SECRET
+docker compose up -d --build
+docker compose ps         # app / db 都应是 Up，db 显示 healthy
+docker compose logs -f app
+```
+
+- 应用地址：<http://127.0.0.1:8000/docs>，MySQL 映射到宿主机 `3307`；
+- **首次启动自动建表**：`sql/` 挂载到 MySQL 的 `docker-entrypoint-initdb.d`，按 `01~04` 顺序执行；
+- **首次调用向量化接口**会在容器内下载 bge 模型（约 100 MB），缓存在 `hf_cache` 卷里，重建容器不用重下；
+- 常用命令：`docker compose down`（停）、`docker compose down -v`（连数据库数据一起删）。
+
+镜像约 3.2 GB，主要是 `torch` + `transformers`；构建时先装 CPU 版 torch，比 CUDA 版小 3~4 倍。
 
 ## 接口
 
