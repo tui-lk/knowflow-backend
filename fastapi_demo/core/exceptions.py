@@ -11,6 +11,8 @@ logger = logging.getLogger(__name__)
 # 状态码 -> 机器可读错误码；没列到的落到 HTTP_ERROR
 STATUS_CODE_TO_CODE = {
     400: "BAD_REQUEST",
+    401: "UNAUTHORIZED",
+    403: "FORBIDDEN",
     404: "NOT_FOUND",
     409: "CONFLICT",
     413: "PAYLOAD_TOO_LARGE",
