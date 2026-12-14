@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS chunks (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_doc_idx (doc_id, idx),
+  FULLTEXT KEY ft_content (content) WITH PARSER ngram,
   CONSTRAINT fk_chunks_document FOREIGN KEY (doc_id)
     REFERENCES documents (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -51,8 +51,28 @@ def test_search_finds_expected_document(client):
     hits = r.json()["hits"]
     assert hits
     assert hits[0]["doc_id"] == ids["报销"]
-    assert hits[0]["score"] > 0.5
+    assert hits[0]["score"] > 0
     assert {"doc_id", "idx", "content", "score"} <= set(hits[0])
+
+
+def test_keyword_route_finds_chunk_without_embedding(client):
+    tag = uuid.uuid4().hex[:8]
+    content = "内部系统代号为青苔计划，仅用于审批流程。"
+    r = client.post(
+        "/documents",
+        json={"title": f"pytest-search-{tag}-keyword", "content": content},
+    )
+    assert r.status_code == 201
+    doc_id = r.json()["id"]
+    assert client.post(f"/documents/{doc_id}/chunks").status_code == 200
+
+    # 故意不调用 /embeddings：向量路找不到它，只能靠关键词路命中
+    r = client.post("/search", json={"question": "青苔计划是什么？", "top_k": 20})
+    assert r.status_code == 200
+    hits = r.json()["hits"]
+    hit = next((h for h in hits if h["doc_id"] == doc_id), None)
+    assert hit is not None
+    assert hit["score"] > 0
 
 
 def test_top_k_limits_result_size(client):
@@ -77,12 +97,12 @@ def test_search_without_documents_returns_empty_hits(client):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT COUNT(*) AS n FROM chunks WHERE embedding IS NOT NULL")
+            cur.execute("SELECT COUNT(*) AS n FROM chunks")
             has_data = cur.fetchone()["n"] > 0
     finally:
         conn.close()
     if has_data:
-        pytest.skip("库里有旧向量数据，跳过空库用例")
+        pytest.skip("库里有旧片段数据，跳过空库用例")
     r = client.post("/search", json={"question": "随便问问"})
     assert r.status_code == 200
     assert r.json()["hits"] == []

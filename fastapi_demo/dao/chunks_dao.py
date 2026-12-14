@@ -64,3 +64,21 @@ def list_with_embeddings():
             return cur.fetchall()
     finally:
         conn.close()
+
+
+def keyword_search(question, limit=20):
+    """关键词路：MySQL 全文索引（ngram）按相关度取前 limit 条片段。"""
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, doc_id, idx, content, "
+                "MATCH(content) AGAINST(%s IN NATURAL LANGUAGE MODE) AS score "
+                "FROM chunks "
+                "WHERE MATCH(content) AGAINST(%s IN NATURAL LANGUAGE MODE) "
+                "ORDER BY score DESC LIMIT %s",
+                (question, question, limit),
+            )
+            return cur.fetchall()
+    finally:
+        conn.close()

@@ -1,14 +1,14 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-12-07 23:20
+> 最后更新：2026-12-14 17:30
 
 ## 一、目标与计划
 
 - **目标**：争取 AI 应用开发实习面试机会（Python 后端 + 大模型应用 + RAG 项目）
 - **计划文件**：`C:\Users\86136\Documents\deepseek-harness\default-workspace\AI应用开发实习_25天冲刺训练计划_v2.docx`
 - **周期**：2026-11-25（D1）～ 2026-12-19（D25），共 25 天
-- **进度**：D1–D18 已完成（v1.0 封版）。12-10 起进入 **v2.0 升级**，当前在分支 `v2`：v2.1–v2.4 完成（JWT / 接口认证 / Docker / Redis），下一步 v2.5 混合检索
+- **进度**：D1–D18 已完成（v1.0 封版）。12-10 起进入 **v2.0 升级**，当前在分支 `v2`：v2.1–v2.5 完成（JWT / 接口认证 / Docker / Redis / 混合检索），下一步 v2.6 Reranker
 - **每日结构**：4 小时刚性（09:00-11:00 学、11:15-13:15 敲代码）+ 4 小时弹性（14:00-16:00 项目、16:15-17:45 独立编码、19:30-20:30 复盘）
 - **新规矩（D7 起）**：每天至少 1 个 commit
 
@@ -190,20 +190,18 @@
 5. **容器化暴露的坑**：`chunks.embedding` 是 D16 手动 `ALTER TABLE` 加的、没写进 `03_chunks.sql`，全新库直接 `Unknown column 'embedding'` → 已补进建表脚本；教训：**建表脚本必须是唯一事实来源**
 6. **v2.4 Redis**：`core/cache.py`（同步 redis，fail-open 降级）、`core/limiter.py`（`INCR` 固定窗口，`/rag/ask` 每用户 10 次/分钟 → 429 `TOO_MANY_REQUESTS`）、RAG 答案缓存 TTL 300s（`cached` 字段）；compose 加 `redis:7-alpine`；全库 **38 绿**
 7. **实测**：容器内注册→登录→上传→切片→向量化→RAG 问答全链路通过；同一问题第 2 次起 `cached: true`；同窗口第 11 次起 429
+8. **v2.5 混合检索**：`sql/03_chunks.sql` 加 `FULLTEXT KEY ft_content (content) WITH PARSER ngram`（本地 3306 与容器 3307 各手动 `ALTER TABLE` 一次，initdb 不会重跑）；`dao/chunks_dao.py` 加 `keyword_search`（`MATCH(content) AGAINST(%s IN NATURAL LANGUAGE MODE)`）；`services/search_service.py` 拆成 `vector_search` / `keyword_hits` / `rrf_fuse` / `search`，两路各取 20 候选，RRF `k=60`，按 `(doc_id, idx)` 去重，`score=Σ1/(60+rank)`；`/search` 与 `/rag/ask` 自动走混合结果，`score` 从余弦变为 RRF 分数。`v25_verify_hybrid.py`：5 问 Top1 **5/5**；互补样例“QX-7742 的报销流程是什么？”向量路目标第 3 → 关键词路第 1 → RRF 后第 1。pytest **43 绿**；容器已重建并实测 `/search` 200。
 
 ### 求职现状（2026-12-14）
 - 简历 v1 已成稿：`E:\求职\简历_林凯涌.docx / .pdf`、`简历_v1.md`
 - 项目材料：`E:\求职\项目说明.md`、`openapi.json`、`代码快照.md`
 - 12-11 起在 BOSS 投递（期望：Python 后端，广州/深圳）；回音少，2 家回复“简历不符岗位”（疑岗位语言不匹配，JD 多为 Java）
 
-## 四、v2.5 从这里开始（混合检索）
+## 四、v2.6 从这里开始（Reranker）
 
-- **目标**：`/search` 升级成混合检索——向量路 + 关键词路各出 TopK，**RRF（倒数排名融合）** 合并
-- **关键词路（MySQL 全文索引）**：`ALTER TABLE chunks ADD FULLTEXT INDEX ft_content (content) WITH PARSER ngram`（ngram 支持中文）→ `MATCH(content) AGAINST(%s IN NATURAL LANGUAGE MODE)`
-- **向量路**：已有余弦 TopK（`services/search_service.py`）
-- **融合**：RRF：`∑ 1/(k + rank)`，k 常取 60；两路各取 20，融合后取 top_k
-- **验收**：5 问评测 Top1 仍 5/5；构造“关键词命中、语义相似度一般”的样例验证两路互补；`pytest` 全绿
-- **之后**：v2.6 Reranker（bge-reranker-base，约 1GB 模型）→ v2.7 Celery + PDF 解析
+- **v2.5 已完成**：见上方 v2 升级记录第 8 条；`/search`、`/rag/ask` 已切混合检索，`score` 为 RRF 分数
+- **下一步 v2.6**：Reranker（`bge-reranker-base`，约 1GB 模型）；具体接入方式下一步和用户确认
+- **之后**：v2.7 Celery + PDF 解析
 - **欠账提醒**：无新欠账；`docs` 里 409/413/500 仍显示 *Undocumented*（可选 `responses=`，不阻塞）；Web 演示页与 PDF 解析放 v2.7+
 
 ### 欠账清单（到点我来提，不靠你记）
@@ -230,7 +228,7 @@
 | `E:\python学习\notes\01_基础语法.md` | 变量/类型、字符串、列表、字典、条件、循环 | 已学完，待复习 |
 | `E:\python学习\notes\02_函数与文件.md` | 函数、文件读写、异常、模块 | 已学完 |
 | `E:\python学习\notes\03_命令行与数据格式.md` | `sys.argv`、lambda/sorted、JSON、异常进阶、pathlib 与编码 | 全册学完 |
-| `E:\python学习\README.md` | 项目说明（GitHub 首页展示） | 已更新到 D13（统一错误格式表/目录树/进度） |
+| `E:\python学习\README.md` | 项目说明（GitHub 首页展示） | 已补 v2.5 混合检索接口说明与进度 |
 | `E:\python学习\learning\textstat.py` | D2 验收作品 + `--json` | 可用 |
 | `E:\python学习\learning\day02_practice.py` / `day03_practice.py` | 练习 | 已跑通 |
 | `E:\python学习\learning\day03_paths.py` / `day03_encoding.py` | 路径 / 编码实验 | 已跑通 |
@@ -245,16 +243,17 @@
 | `E:\python学习\fastapi_demo\db_test.py` | 连库探针：打印 VERSION/DATABASE/USER | D9 新建，可删 |
 | `E:\python学习\sql\01_documents.sql` | `documents` 建表 DDL（含唯一索引 + idx_title） | D9 新建 |
 | `E:\python学习\sql\02_sessions_messages.sql` | `sessions` / `messages` 建表 DDL（外键 + 级联 + 复合索引） | D11 新建 |
-| `E:\python学习\sql\03_chunks.sql` | `chunks` 建表 DDL（唯一键 `(doc_id, idx)` + 外键级联） | D15 新建 |
+| `E:\python学习\sql\03_chunks.sql` | `chunks` 建表 DDL（唯一键 `(doc_id, idx)` + 外键级联 + FULLTEXT `ft_content` ngram） | D15 新建，v2.5 加全文索引 |
 | `E:\python学习\fastapi_demo\models\` | `order.py`、`ask.py`、`document.py`、`chat.py`（ChatIn / ChatOut） | D8/D10/D11 |
-| `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chunk_service`（`split_text` 切片 + `chunk_document` 落库）、`embedding_service`（bge 懒加载 + `embed_texts` / `embed_document`）、`search_service`（余弦 TopK）、`chat_service`、`token_utils`（估算 + 截断） | D8 起，D15 chunk，D16 embedding，D17 search |
-| `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`；`chunks_dao.py`（`replace_chunks` 同事务删+插 / `list_by_doc`）；`chat_dao.py`（会话 + 消息四个函数） | D10 起，D15 加 chunks_dao |
+| `E:\python学习\fastapi_demo\services\` | `ask_service`（`ask_chat` 通用 + `ask_deepseek` 特例）、`documents_service`、`chunk_service`（`split_text` 切片 + `chunk_document` 落库）、`embedding_service`（bge 懒加载 + `embed_texts` / `embed_document`）、`search_service`（向量 + 关键词 + RRF 融合）、`chat_service`、`token_utils`（估算 + 截断） | D8 起，D15 chunk，D16 embedding，D17 search，v2.5 混合检索 |
+| `E:\python学习\fastapi_demo\dao\` | `documents_dao.py`；`chunks_dao.py`（`replace_chunks` 同事务删+插 / `list_by_doc` / `keyword_search`）；`chat_dao.py`（会话 + 消息四个函数） | D10 起，D15 加 chunks_dao，v2.5 加 keyword_search |
 | `E:\python学习\fastapi_demo\routers\` | `demo` / `order` / `ask` / `documents` / `chat` 五个 `APIRouter` | D8/D10/D11 |
-| `E:\python学习\fastapi_demo\tests\` | `test_documents.py` 3 + `test_chat.py` 4 + `test_chunk.py` 6（函数级）+ `test_chunks_api.py` 3 + `test_embeddings_api.py` 3 + `test_search_api.py` 4 + `test_rag.py` 3（接口级），共 **26 个用例** | D10 起，D15 补 9、D16 补 3、D17 补 4、D18 补 3 |
+| `E:\python学习\fastapi_demo\tests\` | `test_documents.py` 4 + `test_chat.py` 5 + `test_chunk.py` 6（函数级）+ `test_chunks_api.py` 3 + `test_embeddings_api.py` 3 + `test_search_api.py` 6 + `test_search_service.py` 4（函数级）+ `test_rag.py` 3 + `test_auth.py` 5 + `test_cache_limiter.py` 4，共 **43 个用例** | D10 起；D18 时 26，v2.1–v2.5 补到 43 |
 | `E:\python学习\fastapi_demo\day15_verify_chunk.py` | 切片端到端验证脚本：上传→切→再切→查库→删，打印 PASS/FAIL | 已跑通（5 行 PASS） |
 | `E:\python学习\fastapi_demo\day16_probe_embedding.py` / `day16_similarity.py` / `day16_verify_embedding.py` | 模型探针 / 三句话相似度 / 向量化端到端验证 | 已跑通（512 维、0.8664 > 0.2597、6 行 PASS） |
 | `E:\python学习\fastapi_demo\day17_verify_search.py` | 检索评测脚本：3 篇文档 + 5 个问题，看命中率 | 已跑通（5/5 第一名命中） |
 | `E:\python学习\fastapi_demo\day18_verify_rag.py` | RAG 验收脚本：答对带引用、无资料不瞎编 | 已跑通（4 行 PASS） |
+| `E:\python学习\fastapi_demo\v25_verify_hybrid.py` | v2.5 验收：5 问 Top1 5/5 + 两路互补样例 | 已跑通（8 行 PASS） |
 | `E:\python学习\fastapi_demo\day06_llm.py` | 调用 DeepSeek 的最小客户端 | 已跑通 |
 | `E:\python学习\fastapi_demo\requirements.txt` | 依赖快照 | 已含 httpx |
 
@@ -345,6 +344,10 @@
 83. **`docker compose` 输出走 stderr**：PowerShell 管道里会被当成错误，`$LASTEXITCODE` 也可能非 0，看文字 “Built/Started” 判断成功
 84. **固定窗口限流有边界问题**：紧挨分钟边界发两次 10 个请求能全过（实测遇到）；要严格限流得用滑动窗口/令牌桶
 85. **限流器要 fail-open**：Redis 挂了应放行并记 warning，而不是让整个服务 500
+86. **全文索引写进建表脚本还不够**：initdb 只在空数据卷执行，已有库必须手动 `ALTER TABLE chunks ADD FULLTEXT INDEX ...`；改完 `sql/03_chunks.sql` 后本地库和容器库都要补
+87. **InnoDB 全文相关度分数不是余弦**：实测只有 `1.88e-9` ~ `5.66e-9` 这种量级，和向量分数不可比；所以 RRF 只吃排名，不吃原始分数
+88. **中文全文检索要 `WITH PARSER ngram`**：默认 ngram_token_size=2，单字查询可能查不到；`MATCH(content) AGAINST(...)` 只返回命中的行
+89. **关键词路能捞未向量化的片段**：向量路只查 `embedding IS NOT NULL` 的行；RRF 用 `(doc_id, idx)` 去重，两路都命中时分数相加（k=60）
 
 ## 七、学习偏好（继续照这个来）
 
@@ -365,8 +368,8 @@
 
 ## 八、下次开场就这么说
 
-> 读 `E:\python学习\PROGRESS.md`，我继续 v2.5 混合检索。
+> 读 `E:\python学习\PROGRESS.md`，我继续 v2.6 Reranker。
 
-**当前状态（2026-12-14 17:30）**：在分支 `v2`；v2.1–v2.4 完成（JWT、接口认证、Docker、Redis）；`python -m pytest -q` **38 绿**；容器栈在跑（`docker compose ps`：app / db / redis 都 healthy，端口 8000/3307/6379）；最新 commit 见 `git log -1`。
+**当前状态（2026-12-14 17:30）**：在分支 `v2`；v2.1–v2.5 完成（JWT、接口认证、Docker、Redis、混合检索）；`python -m pytest -q` **43 绿**；容器已重建，app / db / redis 在跑（端口 8000/3307/6379；app 没配 healthcheck，只显示 Up）；最新 commit 见 `git log -1`。
 
-v2.5 开工前先确认：`pytest -q` 38 绿、`docker compose ps` 三服务 healthy。
+v2.6 开工前先确认：`pytest -q` 43 绿、`docker compose ps` 三服务在跑。
