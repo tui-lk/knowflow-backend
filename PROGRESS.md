@@ -1,7 +1,7 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-12-14 18:47
+> 最后更新：2026-12-14 19:57
 
 ## 一、目标与计划
 
@@ -21,8 +21,8 @@
 | 虚拟环境 | **`E:\python学习\fastapi_demo\.venv`**——venv 在 `fastapi_demo` 里，不在仓库根；根目录跑脚本要写 `.\fastapi_demo\.venv\Scripts\python.exe` |
 | 扩展 | ms-python.python + Pylance + Python Debugger + Python Environments |
 | 工作区 | `E:\python学习`（所有练习都放这儿） |
-| Git | 2.55.0，仓库 `E:\python学习`，分支 `v2`（v2 升级中；`main` 停在 v1.0），身份 `lucky <1932776298@qq.com>` |
-| GitHub | 仓库 <https://github.com/tui-lk/knowflow-backend>，已发 **v1.0** Release（Latest，tag `v1.0` → `dafbddc`）；`v2` 分支尚未推送 |
+| Git | 2.55.0，仓库 `E:\python学习`，分支 `v2`（v2 升级完成；`main` 已快进到 `99fcf76`，包含 `/ui` 演示页），身份 `lucky <1932776298@qq.com>` |
+| GitHub | 仓库 <https://github.com/tui-lk/knowflow-backend>，已发 **v2.0** Release（Latest，tag `v2.0` → `e4fda47`）；`main` / `v2` 均已推送，最新为 `99fcf76`（含 Web 演示页） |
 | WSL2 | 已装（Ubuntu，账号 `linkaiyong`）；WSL 内访问不到 Windows 的 localhost 代理 |
 | Docker | Docker Desktop 4.102（**per-user 安装**，路径 `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin\docker.exe`，不在系统 PATH）；`daemon.json` 配了镜像源 `docker.m.daocloud.io` / `dockerproxy.net`；Compose v5.8 |
 | Redis | 由 compose 提供 `redis:7-alpine`，宿主机端口 6379 |
@@ -198,9 +198,11 @@
 13. **模型加载优化**：`embedding_service.get_model` / `rerank_service.get_model` 先用 `snapshot_download(..., local_files_only=True)` 判断本地缓存，有缓存就直接从本地快照加载，没有缓存才回退到模型 ID 联网下载；解决容器网络差时 HuggingFace 元数据检查长时间重试、首次搜索卡住的问题。离线验证：embed 8.88s、rerank 5.43s 均可加载。
 
 ### 求职现状（2026-12-14）
-- 简历 v1 已成稿：`E:\求职\简历_林凯涌.docx / .pdf`、`简历_v1.md`
-- 项目材料：`E:\求职\项目说明.md`、`openapi.json`、`代码快照.md`
+- 目标岗位：字节跳动国际支付后端日常实习（截止 2027-01-08）；也不限于此，仍投 Python 后端
+- 简历已更新到 v2.0 + Web 演示页（2026-12-14）：`E:\求职\简历_林凯涌.docx / .pdf`、`简历_v1.md`；PDF 一页
+- 项目材料：`E:\求职\项目说明.md` 已替换为 v2.0 项目总结；`openapi.json`、`代码快照.md` 仍偏 v1.0，待更新
 - 12-11 起在 BOSS 投递（期望：Python 后端，广州/深圳）；回音少，2 家回复“简历不符岗位”（疑岗位语言不匹配，JD 多为 Java）
+- 简历中没有写 MCP / Agent（项目里还没有），项目说明里也没写
 
 ## 四、v2.0 + Web 演示页完成
 
