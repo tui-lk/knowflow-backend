@@ -8,8 +8,9 @@ FastAPI backend for LLM Q&A and RAG knowledge base · work in progress
 
 一个练习 Python 后端与大模型应用开发的仓库：
 
-- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应（`ok/code/msg/errors` 四段式，404/409/413/500 同一格式）、请求日志中间件（方法 / 路径 / 状态码 / 耗时）、调用 DeepSeek 完成问答（全异步）、多轮对话与会话持久化（MySQL）、文本切片（按句打包、相邻重叠 50 字）与 `chunks` 落库、本地 bge 向量化（512 维）与余弦 TopK 检索、**RAG 问答（检索增强 + 引用来源 + 防幻觉提示词）**、按 core / models / services / routers 分层、`documents` 表与 DAO 层（参数化查询、按内容哈希去重）、Token 粗估与历史截断、pytest 测试（函数级 + 接口级，26 个用例）
-- **计划中**：PDF 解析（v1.1）、极简 Web 演示页（可选）
+- **已实现**：REST 接口、Pydantic 数据校验（含嵌套模型）、统一错误响应（`ok/code/msg/errors` 四段式，404/409/413/500 同一格式）、请求日志中间件（方法 / 路径 / 状态码 / 耗时）、调用 DeepSeek 完成问答（全异步）、多轮对话与会话持久化（MySQL）、文本切片（按句打包、相邻重叠 50 字）与 `chunks` 落库、本地 bge 向量化（512 维）与余弦 TopK 检索、**RAG 问答（检索增强 + 引用来源 + 防幻觉提示词）**、按 core / models / services / routers 分层、`documents` 表与 DAO 层（参数化查询、按内容哈希去重）、Token 粗估与历史截断、pytest 测试（函数级 + 接口级，61 个用例）
+- **v2.0 已实现**：JWT 认证与接口鉴权、Docker Compose（app / worker / MySQL / Redis）、Redis 限流与 RAG 缓存、混合检索（向量 + MySQL 全文 ngram + RRF）、bge-reranker-base 精排、Celery 异步切片/向量化、PDF 解析上传、`/ui` Web 演示页
+- **后续**：重导 `openapi.json` / 代码快照、求职投递与面试准备
 
 ## 技术栈
 
@@ -87,7 +88,12 @@ fastapi_demo/
 │   ├── test_cache_limiter.py # 限流窗口 / 429 / 缓存读写
 │   ├── test_pdf_api.py       # PDF 提取/默认标题/重复/坏文件/413/401
 │   ├── test_async_tasks.py   # 202 入队 / 404 / 任务状态 SUCCESS/FAILURE/PENDING
-│   └── test_tasks.py         # 任务状态 processing→ready / failed
+│   ├── test_tasks.py         # 任务状态 processing→ready / failed
+│   └── test_ui.py            # /ui 页面与静态资源 200
+├── static/
+│   ├── index.html      # /ui 演示页：登录、上传、任务进度、检索、RAG
+│   ├── style.css
+│   └── app.js
 ├── day06_llm.py        # 调用大模型的最小客户端
 ├── v25_verify_hybrid.py # v2.5 验收：5 问 Top1 + 两路互补
 ├── v26_verify_rerank.py # v2.6 验收：混合检索 + reranker，5 问 Top1
@@ -129,6 +135,7 @@ $env:HF_ENDPOINT = "https://hf-mirror.com"
 
 - 交互式文档：<http://127.0.0.1:8000/docs>
 - OpenAPI JSON：<http://127.0.0.1:8000/openapi.json>
+- Web 演示页：<http://127.0.0.1:8000/ui/>（注册/登录 → 上传文本或 PDF → 轮询任务 → 检索/RAG）
 
 ## Docker 部署
 
@@ -144,7 +151,7 @@ docker compose logs -f worker
 
 - 应用地址：<http://127.0.0.1:8000/docs>，MySQL 映射到宿主机 `3307`；
 - **首次启动自动建表**：`sql/` 挂载到 MySQL 的 `docker-entrypoint-initdb.d`，按 `01~04` 顺序执行；
-- **模型缓存**：bge 向量模型（约 100 MB）和 reranker（约 1.1 GB）都缓存在 `hf_cache` 卷里，重建容器不用重下；
+- **模型缓存**：bge 向量模型（约 100 MB）和 reranker（约 1.1 GB）都缓存在 `hf_cache` 卷里，重建容器不用重下；已有缓存时优先本地加载，不走联网元数据检查；
 - **异步任务**：PDF 上传后返回 202 + `task_id`，要轮询 `GET /tasks/{task_id}` 看 `PENDING → STARTED → SUCCESS`；
 - 常用命令：`docker compose down`（停）、`docker compose down -v`（连数据库数据一起删）。
 
@@ -174,6 +181,7 @@ docker compose logs -f worker
 | POST | `/search` | 200 | `{"question": "...", "top_k": 3}` → 混合检索：向量 + MySQL 全文（ngram）各取 20 候选 → RRF → reranker 精排 → top_k；`score` 为 reranker 分数（0~1，需登录） |
 | POST | `/rag/ask` | 200 | `{"question": "...", "top_k": 3}` → 基于检索资料作答，返回 `answer` 与 `sources`；同问题 5 分钟内走缓存（`cached: true`）；每用户每分钟 10 次，超限 429 |
 | POST | `/chat` | 200 | 多轮对话；传 `session_id` 续上文，不传则新建会话；问题超长返回 413（需登录） |
+| GET | `/ui/` | 200 | 静态 Web 演示页（无需登录；页面内再登录） |
 
 出错时所有接口返回同一套格式，404 / 409 / 413 / 422 / 500 都一样：
 
@@ -251,5 +259,6 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | v2.5 | 混合检索：MySQL FULLTEXT（ngram）关键词路 + 向量路 + RRF 融合 | 完成 |
 | v2.6 | Reranker：bge-reranker-base 精排（RRF 选 20 条 → CrossEncoder → top_k） | 完成 |
 | v2.7 | Celery 异步任务（切片+向量化）+ PDF 解析/上传 + 任务状态查询 | 完成 |
+| Web 演示页 | `/ui/` 原生 HTML/CSS/JS：登录、文本/PDF 上传、任务轮询、检索、RAG | 完成 |
 
-后续：求职投递；Web 演示页可选。
+后续：重导 `openapi.json` / 代码快照，求职投递与面试准备。

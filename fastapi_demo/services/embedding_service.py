@@ -22,9 +22,16 @@ def get_model():
     if _model is None:
         with _lock:
             if _model is None:
+                from huggingface_hub import snapshot_download
                 from sentence_transformers import SentenceTransformer
 
-                _model = SentenceTransformer(MODEL_NAME)
+                # 本地已有缓存就直接用本地文件，避免离线/网络差时元数据检查重试
+                try:
+                    model_path = snapshot_download(MODEL_NAME, local_files_only=True)
+                except Exception:
+                    model_path = MODEL_NAME
+
+                _model = SentenceTransformer(model_path)
     return _model
 
 
