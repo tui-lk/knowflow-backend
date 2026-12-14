@@ -22,7 +22,7 @@
 | 扩展 | ms-python.python + Pylance + Python Debugger + Python Environments |
 | 工作区 | `E:\python学习`（所有练习都放这儿） |
 | Git | 2.55.0，仓库 `E:\python学习`，分支 `main`，身份 `lucky <1932776298@qq.com>` |
-| GitHub | 仓库 <https://github.com/tui-lk/knowflow-backend>，已发 **v0.1** Release |
+| GitHub | 仓库 <https://github.com/tui-lk/knowflow-backend>，已发 **v1.0** Release（Latest，tag `v1.0` → `dafbddc`） |
 | 网络 | 需开梯子（全局模式）；git 直连 github.com 会 `Connection was reset`，clone 容易失败，必要时用 ZIP 下载 |
 | 代理 | Clash 系统代理 `127.0.0.1:7897`（WinINET，写在注册表）；httpx 在 Windows 会读它，且**不跳过 localhost** |
 | 项目依赖 | fastapi 0.165 / pydantic 2.14.4 / uvicorn 0.54 / httpx 0.29 / python-dotenv 1.2.4 |
