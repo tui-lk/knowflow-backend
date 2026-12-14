@@ -27,8 +27,9 @@ def test_rrf_respects_top_k():
     assert [h["doc_id"] for h in fused] == [0, 1]
 
 
-def test_search_fetches_twenty_candidates_per_route(monkeypatch):
+def test_search_fetches_twenty_candidates_and_reranks(monkeypatch):
     calls = {}
+    rerank_calls = {}
 
     def fake_vector(question, top_k):
         calls["vector"] = top_k
@@ -38,9 +39,21 @@ def test_search_fetches_twenty_candidates_per_route(monkeypatch):
         calls["keyword"] = top_k
         return [make_hit(2)]
 
+    def fake_rerank(question, hits, top_k=None):
+        rerank_calls["question"] = question
+        rerank_calls["doc_ids"] = [h["doc_id"] for h in hits]
+        rerank_calls["top_k"] = top_k
+        return hits[:top_k]
+
     monkeypatch.setattr(search_service, "vector_search", fake_vector)
     monkeypatch.setattr(search_service, "keyword_hits", fake_keyword)
+    monkeypatch.setattr(search_service, "rerank", fake_rerank)
 
-    fused = search_service.search("问题", top_k=3)
+    result = search_service.search("问题", top_k=1)
     assert calls == {"vector": 20, "keyword": 20}
-    assert {h["doc_id"] for h in fused} == {1, 2}
+    assert rerank_calls == {
+        "question": "问题",
+        "doc_ids": [1, 2],
+        "top_k": 1,
+    }
+    assert [h["doc_id"] for h in result] == [1]

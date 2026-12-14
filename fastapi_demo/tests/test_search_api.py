@@ -3,6 +3,17 @@ import uuid
 import pytest
 
 from db import get_connection
+from services import search_service
+
+
+@pytest.fixture(autouse=True)
+def fake_rerank(monkeypatch):
+    """测试里不加载 1GB reranker，只验证检索与融合链路。"""
+
+    def identity(question, hits, top_k=None):
+        return hits[:top_k] if top_k is not None else list(hits)
+
+    monkeypatch.setattr(search_service, "rerank", identity)
 
 
 @pytest.fixture(autouse=True)

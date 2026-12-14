@@ -5,9 +5,10 @@
 2. 4 篇文档构造互补样例：问题 ``QX-7742 的报销流程是什么？``
    - 向量路把语义相近的报销文档排前面，巡检文档排不到第一；
    - 关键词路凭编号 ``QX-7742`` 把巡检文档排第一；
-   - RRF 融合后巡检文档升到第一。
+   - RRF 融合后巡检文档升到第一；
+   - reranker 精排后仍保持第一。
 
-直接在进程内用 TestClient 调用真实接口，不启动 uvicorn，不调用大模型。
+直接在进程内用 TestClient 调用真实接口，不启动 uvicorn，不调用 DeepSeek。
 """
 
 import uuid
@@ -173,6 +174,9 @@ def main():
             (i for i, h in enumerate(keyword, start=1) if h["doc_id"] == target_id),
             None,
         )
+        fused = search_service.rrf_fuse(
+            [vector, keyword], search_service.RRF_K, 3
+        )
         check(
             "向量路目标未排第一（语义相似度一般）",
             vector_rank is not None and vector_rank > 1,
@@ -185,8 +189,13 @@ def main():
         )
         check(
             "RRF 融合后目标排第一",
+            bool(fused) and fused[0]["doc_id"] == target_id,
+            f"rrf_top1={fused[0]['doc_id'] if fused else None}",
+        )
+        check(
+            "reranker 后目标仍排第一",
             bool(hybrid) and hybrid[0]["doc_id"] == target_id,
-            f"hybrid_top1={hybrid[0]['doc_id'] if hybrid else None}",
+            f"final_top1={hybrid[0]['doc_id'] if hybrid else None}",
         )
     finally:
         delete_docs(Q_PREFIX)

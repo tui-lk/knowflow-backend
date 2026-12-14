@@ -1,9 +1,10 @@
-"""检索：向量路 + 关键词路，RRF（倒数排名融合）合并。"""
+"""检索：向量路 + 关键词路，RRF 融合，再用 reranker 精排。"""
 
 import numpy as np
 
 from dao.chunks_dao import keyword_search, list_with_embeddings
 from services.embedding_service import embed_texts
+from services.rerank_service import rerank
 
 RRF_K = 60
 CANDIDATE_K = 20
@@ -65,8 +66,9 @@ def rrf_fuse(ranked_lists, k=RRF_K, top_k=3):
 
 
 def search(question, top_k=3):
-    """混合检索：两路各取候选，RRF 融合后取 top_k。"""
+    """混合检索：两路候选 -> RRF 选 20 条 -> reranker 重排 -> top_k。"""
     candidates = max(top_k, CANDIDATE_K)
     vector_hits = vector_search(question, candidates)
     keyword_results = keyword_hits(question, candidates)
-    return rrf_fuse([vector_hits, keyword_results], RRF_K, top_k)
+    fused = rrf_fuse([vector_hits, keyword_results], RRF_K, candidates)
+    return rerank(question, fused, top_k)

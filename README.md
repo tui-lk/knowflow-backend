@@ -51,7 +51,8 @@ fastapi_demo/
 │   ├── documents_service.py  # 算哈希、查重、插入，重复抛 DocumentDuplicateError
 │   ├── chunk_service.py      # split_text 切片 + chunk_document 读文档切分落库
 │   ├── embedding_service.py  # bge 模型懒加载单例 + embed_texts / embed_document
-│   ├── search_service.py     # 混合检索：向量 + 全文（ngram），RRF 融合
+│   ├── search_service.py     # 混合检索：向量 + 全文（ngram）→ RRF → reranker
+│   ├── rerank_service.py     # bge-reranker-base CrossEncoder 懒加载 + rerank
 │   ├── rag_service.py        # 检索 + 拼 Prompt + 调模型 + 返回引用
 │   ├── chat_service.py       # 查/建会话、回放历史、存本轮问答
 │   └── token_utils.py        # token 粗估与历史截断（trim_messages）
@@ -74,10 +75,12 @@ fastapi_demo/
 │   ├── test_chunks_api.py    # 切片接口 200 / 404 / 幂等 三个用例
 │   ├── test_embeddings_api.py # 向量化 512 维 / 404 / 未切片 count 0
 │   ├── test_search_api.py    # 混合检索命中 / 关键词路 / top_k / 422 / 空库
-│   ├── test_search_service.py # RRF 融合 / 去重 / top_k / 两路候选数
+│   ├── test_search_service.py # RRF 融合 / 去重 / top_k / 两路候选数 / 接 rerank
+│   ├── test_rerank_service.py # rerank 排序 / top_k / 空候选不加载模型
 │   └── test_rag.py           # 引用编号 / 空资料不调模型 / 来源透传
 ├── day06_llm.py        # 调用大模型的最小客户端
 ├── v25_verify_hybrid.py # v2.5 验收：5 问 Top1 + 两路互补
+├── v26_verify_rerank.py # v2.6 验收：混合检索 + reranker，5 问 Top1
 ├── verify_common.py     # 验收脚本共用：登录拿 token + 清理临时用户
 └── requirements.txt    # 依赖清单（pip freeze）
 ```
@@ -149,7 +152,7 @@ docker compose logs -f app
 | POST | `/documents` | 201 | 上传文档入库；内容重复返回 409（需登录） |
 | POST | `/documents/{id}/chunks` | 200 | 对已入库文档切片并落库；重复调用幂等，文档不存在 404（需登录） |
 | POST | `/documents/{id}/embeddings` | 200 | 对文档所有片段算向量并写回（512 维，归一化）；未切片返回 `count: 0`（需登录） |
-| POST | `/search` | 200 | `{"question": "...", "top_k": 3}` → 混合检索：向量 + MySQL 全文（ngram）各取 20 候选，RRF 融合后取 top_k；`score` 为 RRF 分数（需登录） |
+| POST | `/search` | 200 | `{"question": "...", "top_k": 3}` → 混合检索：向量 + MySQL 全文（ngram）各取 20 候选 → RRF → reranker 精排 → top_k；`score` 为 reranker 分数（0~1，需登录） |
 | POST | `/rag/ask` | 200 | `{"question": "...", "top_k": 3}` → 基于检索资料作答，返回 `answer` 与 `sources`；同问题 5 分钟内走缓存（`cached: true`）；每用户每分钟 10 次，超限 429 |
 | POST | `/chat` | 200 | 多轮对话；传 `session_id` 续上文，不传则新建会话；问题超长返回 413（需登录） |
 
@@ -227,5 +230,6 @@ curl.exe -X POST http://127.0.0.1:8000/ask `
 | v2.3 | Docker 化部署（Dockerfile + Compose：app + MySQL） | 完成 |
 | v2.4 | Redis 限流（`/rag/ask` 每用户 10 次/分钟）+ RAG 答案缓存（TTL 5 分钟） | 完成 |
 | v2.5 | 混合检索：MySQL FULLTEXT（ngram）关键词路 + 向量路 + RRF 融合 | 完成 |
+| v2.6 | Reranker：bge-reranker-base 精排（RRF 选 20 条 → CrossEncoder → top_k） | 完成 |
 
-后续：v2.6 Reranker（bge-reranker-base）→ v2.7 Celery + PDF 解析 → 求职投递。
+后续：v2.7 Celery + PDF 解析 → 求职投递。
