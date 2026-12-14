@@ -2,9 +2,8 @@
 
 import uuid
 
-import httpx
-
 from db import get_connection
+from verify_common import verified_client
 
 BASE = "http://127.0.0.1:8022"
 TAG = uuid.uuid4().hex[:6]
@@ -42,8 +41,7 @@ CASES = [
 ]
 
 
-def main():
-    client = httpx.Client(trust_env=False, timeout=300)
+def run(client):
     ids = {}
 
     for i, (name, content) in enumerate(DOCS):
@@ -81,6 +79,11 @@ def main():
         conn.commit()
     finally:
         conn.close()
+
+
+def main():
+    with verified_client(BASE, timeout=300) as client:
+        run(client)
 
 
 main()

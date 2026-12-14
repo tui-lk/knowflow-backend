@@ -2,10 +2,10 @@
 
 import uuid
 
-import httpx
 import numpy as np
 
 from db import get_connection
+from verify_common import verified_client
 
 BASE = "http://127.0.0.1:8022"
 DIM = 512
@@ -38,9 +38,7 @@ def read_blobs(doc_id):
         conn.close()
 
 
-def main():
-    client = httpx.Client(trust_env=False, timeout=300)
-
+def run(client):
     r = client.post(f"{BASE}/documents", json={"title": "D16 向量验证", "content": TEXT})
     r.raise_for_status()
     doc_id = r.json()["id"]
@@ -76,6 +74,11 @@ def main():
         conn.close()
 
     print("RESULT", "ALL PASS" if not failures else f"FAILED {failures}")
+
+
+def main():
+    with verified_client(BASE, timeout=300) as client:
+        run(client)
 
 
 main()

@@ -78,6 +78,7 @@ fastapi_demo/
 │   └── test_rag.py           # 引用编号 / 空资料不调模型 / 来源透传
 ├── day06_llm.py        # 调用大模型的最小客户端
 ├── v25_verify_hybrid.py # v2.5 验收：5 问 Top1 + 两路互补
+├── verify_common.py     # 验收脚本共用：登录拿 token + 清理临时用户
 └── requirements.txt    # 依赖清单（pip freeze）
 ```
 

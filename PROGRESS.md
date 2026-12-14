@@ -1,7 +1,7 @@
 # 学习进度交接（PROGRESS）
 
 > 用途：换会话/隔天继续时，先读这个文件，就知道学到哪、下一步做什么。
-> 最后更新：2026-12-14 17:30
+> 最后更新：2026-12-14 17:36
 
 ## 一、目标与计划
 
@@ -191,6 +191,7 @@
 6. **v2.4 Redis**：`core/cache.py`（同步 redis，fail-open 降级）、`core/limiter.py`（`INCR` 固定窗口，`/rag/ask` 每用户 10 次/分钟 → 429 `TOO_MANY_REQUESTS`）、RAG 答案缓存 TTL 300s（`cached` 字段）；compose 加 `redis:7-alpine`；全库 **38 绿**
 7. **实测**：容器内注册→登录→上传→切片→向量化→RAG 问答全链路通过；同一问题第 2 次起 `cached: true`；同窗口第 11 次起 429
 8. **v2.5 混合检索**：`sql/03_chunks.sql` 加 `FULLTEXT KEY ft_content (content) WITH PARSER ngram`（本地 3306 与容器 3307 各手动 `ALTER TABLE` 一次，initdb 不会重跑）；`dao/chunks_dao.py` 加 `keyword_search`（`MATCH(content) AGAINST(%s IN NATURAL LANGUAGE MODE)`）；`services/search_service.py` 拆成 `vector_search` / `keyword_hits` / `rrf_fuse` / `search`，两路各取 20 候选，RRF `k=60`，按 `(doc_id, idx)` 去重，`score=Σ1/(60+rank)`；`/search` 与 `/rag/ask` 自动走混合结果，`score` 从余弦变为 RRF 分数。`v25_verify_hybrid.py`：5 问 Top1 **5/5**；互补样例“QX-7742 的报销流程是什么？”向量路目标第 3 → 关键词路第 1 → RRF 后第 1。pytest **43 绿**；容器已重建并实测 `/search` 200。
+9. **旧验收脚本补鉴权**：新增 `verify_common.py`（`verified_client` 上下文管理器：注册临时用户 → 登录 → 给 httpx.Client 加 Authorization → 退出删用户）；`day15_verify_chunk.py`、`day16_verify_embedding.py`、`day17_verify_search.py`、`day18_verify_rag.py` 已改用它，8022 实测全过（day15 5 PASS、day16 6 PASS、day17 5/5、day18 4 PASS）；`day16_probe_embedding.py` / `day16_similarity.py` 不经过接口未动。
 
 ### 求职现状（2026-12-14）
 - 简历 v1 已成稿：`E:\求职\简历_林凯涌.docx / .pdf`、`简历_v1.md`
@@ -254,6 +255,7 @@
 | `E:\python学习\fastapi_demo\day17_verify_search.py` | 检索评测脚本：3 篇文档 + 5 个问题，看命中率 | 已跑通（5/5 第一名命中） |
 | `E:\python学习\fastapi_demo\day18_verify_rag.py` | RAG 验收脚本：答对带引用、无资料不瞎编 | 已跑通（4 行 PASS） |
 | `E:\python学习\fastapi_demo\v25_verify_hybrid.py` | v2.5 验收：5 问 Top1 5/5 + 两路互补样例 | 已跑通（8 行 PASS） |
+| `E:\python学习\fastapi_demo\verify_common.py` | 验收脚本共用：临时用户注册/登录 + Authorization + 退出自动删用户 | 新增，day15–day18 已接入 |
 | `E:\python学习\fastapi_demo\day06_llm.py` | 调用 DeepSeek 的最小客户端 | 已跑通 |
 | `E:\python学习\fastapi_demo\requirements.txt` | 依赖快照 | 已含 httpx |
 
@@ -370,6 +372,6 @@
 
 > 读 `E:\python学习\PROGRESS.md`，我继续 v2.6 Reranker。
 
-**当前状态（2026-12-14 17:30）**：在分支 `v2`；v2.1–v2.5 完成（JWT、接口认证、Docker、Redis、混合检索）；`python -m pytest -q` **43 绿**；容器已重建，app / db / redis 在跑（端口 8000/3307/6379；app 没配 healthcheck，只显示 Up）；最新 commit 见 `git log -1`。
+**当前状态（2026-12-14 17:36）**：在分支 `v2`；v2.1–v2.5 完成（JWT、接口认证、Docker、Redis、混合检索）；`python -m pytest -q` **43 绿**；容器已重建，app / db / redis 在跑（端口 8000/3307/6379；app 没配 healthcheck，只显示 Up）；最新 commit 见 `git log -1`。
 
 v2.6 开工前先确认：`pytest -q` 43 绿、`docker compose ps` 三服务在跑。
