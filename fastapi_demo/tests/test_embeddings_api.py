@@ -1,12 +1,8 @@
 import uuid
 
 import pytest
-from fastapi.testclient import TestClient
 
-import app as app_module
 from db import get_connection
-
-client = TestClient(app_module.app)
 
 
 @pytest.fixture(autouse=True)
@@ -19,7 +15,7 @@ def cleanup():
     conn.close()
 
 
-def make_document(content=None):
+def make_document(client, content=None):
     tag = uuid.uuid4().hex[:8]
     if content is None:
         content = "\n\n".join(
@@ -30,8 +26,8 @@ def make_document(content=None):
     return r.json()["id"]
 
 
-def test_embed_document_returns_512_dim():
-    doc_id = make_document()
+def test_embed_document_returns_512_dim(client):
+    doc_id = make_document(client)
     assert client.post(f"/documents/{doc_id}/chunks").status_code == 200
 
     r = client.post(f"/documents/{doc_id}/embeddings")
@@ -54,14 +50,14 @@ def test_embed_document_returns_512_dim():
     assert lens and all(n == 2048 for n in lens)
 
 
-def test_embed_unknown_document_returns_404():
+def test_embed_unknown_document_returns_404(client):
     r = client.post("/documents/999999999/embeddings")
     assert r.status_code == 404
     assert r.json()["code"] == "NOT_FOUND"
 
 
-def test_embed_without_chunks_returns_zero():
-    doc_id = make_document()          # 只上传，不切片
+def test_embed_without_chunks_returns_zero(client):
+    doc_id = make_document(client)          # 只上传，不切片
     r = client.post(f"/documents/{doc_id}/embeddings")
     assert r.status_code == 200
     assert r.json()["count"] == 0

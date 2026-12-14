@@ -1,5 +1,6 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from core.deps import get_current_user
 from models.chat import ChatIn, ChatOut
 from services.chat_service import QuestionTooLongError, SessionNotFoundError, chat
 
@@ -7,7 +8,7 @@ router = APIRouter()
 
 
 @router.post("/chat", response_model=ChatOut)
-async def chat_endpoint(data: ChatIn):
+async def chat_endpoint(data: ChatIn, username: str = Depends(get_current_user)):
     try:
         return await chat(data.session_id, data.question)
     except SessionNotFoundError:

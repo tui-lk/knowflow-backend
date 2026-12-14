@@ -1,12 +1,8 @@
 import uuid
 
 import pytest
-from fastapi.testclient import TestClient
 
-import app as app_module
 from db import get_connection
-
-client = TestClient(app_module.app)
 
 
 @pytest.fixture(autouse=True)
@@ -19,7 +15,7 @@ def cleanup():
     conn.close()
 
 
-def make_document():
+def make_document(client):
     tag = uuid.uuid4().hex[:8]
     content = "\n\n".join(
         f"第{i}段。" + "这是一段用来测试切片的中文内容。" * 20 for i in range(1, 6)
@@ -29,8 +25,8 @@ def make_document():
     return r.json()["id"]
 
 
-def test_chunk_creates_ordered_rows():
-    doc_id = make_document()
+def test_chunk_creates_ordered_rows(client):
+    doc_id = make_document(client)
     r = client.post(f"/documents/{doc_id}/chunks")
     assert r.status_code == 200
     data = r.json()
@@ -47,14 +43,14 @@ def test_chunk_creates_ordered_rows():
     assert idxs == list(range(data["count"]))
 
 
-def test_chunk_unknown_document_returns_404():
+def test_chunk_unknown_document_returns_404(client):
     r = client.post("/documents/999999999/chunks")
     assert r.status_code == 404
     assert r.json()["code"] == "NOT_FOUND"
 
 
-def test_chunk_is_idempotent():
-    doc_id = make_document()
+def test_chunk_is_idempotent(client):
+    doc_id = make_document(client)
     first = client.post(f"/documents/{doc_id}/chunks").json()["count"]
     second = client.post(f"/documents/{doc_id}/chunks").json()["count"]
     assert first == second

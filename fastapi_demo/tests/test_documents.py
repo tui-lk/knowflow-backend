@@ -1,18 +1,13 @@
 import uuid
 
 import pytest
-from fastapi.testclient import TestClient
 
-import app as app_module
-
-client = TestClient(app_module.app)
+from db import get_connection
 
 
 @pytest.fixture(autouse=True)
 def cleanup():
     yield
-    from db import get_connection
-
     conn = get_connection()
     with conn.cursor() as cur:
         cur.execute("DELETE FROM documents WHERE title LIKE %s", ("pytest-%",))
@@ -30,7 +25,7 @@ def make_body():
     }
 
 
-def test_create_returns_201():
+def test_create_returns_201(client):
     r = client.post("/documents", json=make_body())
     assert r.status_code == 201
     data = r.json()
@@ -41,7 +36,7 @@ def test_create_returns_201():
     assert "content_hash" not in data
 
 
-def test_duplicate_returns_409():
+def test_duplicate_returns_409(client):
     body = make_body()
     assert client.post("/documents", json=body).status_code == 201
     r = client.post("/documents", json=body)
@@ -51,9 +46,15 @@ def test_duplicate_returns_409():
     assert "已存在" in data["msg"]
 
 
-def test_invalid_title_returns_422():
+def test_invalid_title_returns_422(client):
     r = client.post("/documents", json={"title": "", "content": "x"})
     assert r.status_code == 422
     data = r.json()
     assert data["ok"] is False
     assert data["errors"][0]["field"] == "title"
+
+
+def test_upload_requires_auth(raw_client):
+    r = raw_client.post("/documents", json=make_body())
+    assert r.status_code == 401
+    assert r.json()["code"] == "UNAUTHORIZED"

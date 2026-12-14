@@ -1,12 +1,8 @@
 import uuid
 
 import pytest
-from fastapi.testclient import TestClient
 
-import app as app_module
 from db import get_connection
-
-client = TestClient(app_module.app)
 
 
 @pytest.fixture(autouse=True)
@@ -19,7 +15,7 @@ def cleanup():
     conn.close()
 
 
-def make_corpus():
+def make_corpus(client):
     tag = uuid.uuid4().hex[:8]
     docs = {
         "报销": (
@@ -48,8 +44,8 @@ def make_corpus():
     return ids
 
 
-def test_search_finds_expected_document():
-    ids = make_corpus()
+def test_search_finds_expected_document(client):
+    ids = make_corpus(client)
     r = client.post("/search", json={"question": "住宿费一晚最多能报多少钱？", "top_k": 3})
     assert r.status_code == 200
     hits = r.json()["hits"]
@@ -59,19 +55,25 @@ def test_search_finds_expected_document():
     assert {"doc_id", "idx", "content", "score"} <= set(hits[0])
 
 
-def test_top_k_limits_result_size():
-    make_corpus()
+def test_top_k_limits_result_size(client):
+    make_corpus(client)
     r = client.post("/search", json={"question": "年假有几天？", "top_k": 1})
     assert r.status_code == 200
     assert len(r.json()["hits"]) == 1
 
 
-def test_invalid_inputs_return_422():
+def test_invalid_inputs_return_422(client):
     assert client.post("/search", json={"question": ""}).status_code == 422
     assert client.post("/search", json={"question": "x", "top_k": 0}).status_code == 422
 
 
-def test_search_without_documents_returns_empty_hits():
+def test_search_requires_auth(raw_client):
+    r = raw_client.post("/search", json={"question": "随便问问"})
+    assert r.status_code == 401
+    assert r.json()["code"] == "UNAUTHORIZED"
+
+
+def test_search_without_documents_returns_empty_hits(client):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
