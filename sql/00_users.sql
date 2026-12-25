@@ -1,6 +1,6 @@
 -- v2.1：用户表（JWT 认证）
 -- 前置：库 knowflow 已建
--- 用法：mysql -u knowflow -p knowflow < sql/04_users.sql
+-- 用法：mysql -u knowflow -p knowflow < sql/00_users.sql
 
 CREATE TABLE IF NOT EXISTS users (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

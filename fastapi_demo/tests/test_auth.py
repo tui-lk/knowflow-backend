@@ -14,13 +14,13 @@ def cleanup():
     yield
     conn = get_connection()
     with conn.cursor() as cur:
-        cur.execute("DELETE FROM users WHERE username LIKE %s", ("pytest-%",))
+        cur.execute("DELETE FROM users WHERE username LIKE %s", ("pytest-auth-%",))
     conn.commit()
     conn.close()
 
 
 def make_username():
-    return f"pytest-{uuid.uuid4().hex[:8]}"
+    return f"pytest-auth-{uuid.uuid4().hex[:8]}"
 
 
 def test_register_returns_201():

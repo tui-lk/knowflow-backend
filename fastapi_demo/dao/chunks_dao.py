@@ -52,32 +52,34 @@ def save_embeddings(doc_id, blobs):
     finally:
         conn.close()
 
-def list_with_embeddings():
+def list_with_embeddings(owner_id):
     """取出所有已向量化的片段（当前数据规模下全表扫描）。"""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, doc_id, idx, content, embedding FROM chunks "
-                "WHERE embedding IS NOT NULL ORDER BY doc_id, idx"
+                "SELECT c.id, c.doc_id, c.idx, c.content, c.embedding FROM chunks c "
+                "JOIN documents d ON d.id = c.doc_id "
+                "WHERE d.owner_id = %s AND c.embedding IS NOT NULL ORDER BY c.doc_id, c.idx",
+                (owner_id,),
             )
             return cur.fetchall()
     finally:
         conn.close()
 
 
-def keyword_search(question, limit=20):
+def keyword_search(question, owner_id, limit=20):
     """关键词路：MySQL 全文索引（ngram）按相关度取前 limit 条片段。"""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, doc_id, idx, content, "
-                "MATCH(content) AGAINST(%s IN NATURAL LANGUAGE MODE) AS score "
-                "FROM chunks "
-                "WHERE MATCH(content) AGAINST(%s IN NATURAL LANGUAGE MODE) "
+                "SELECT c.id, c.doc_id, c.idx, c.content, "
+                "MATCH(c.content) AGAINST(%s IN NATURAL LANGUAGE MODE) AS score "
+                "FROM chunks c JOIN documents d ON d.id = c.doc_id "
+                "WHERE d.owner_id = %s AND MATCH(c.content) AGAINST(%s IN NATURAL LANGUAGE MODE) "
                 "ORDER BY score DESC LIMIT %s",
-                (question, question, limit),
+                (question, owner_id, question, limit),
             )
             return cur.fetchall()
     finally:

@@ -4,6 +4,7 @@ import pytest
 
 import routers.documents as documents_router
 from db import get_connection
+from tasks import make_task_token
 
 
 @pytest.fixture(autouse=True)
@@ -19,7 +20,7 @@ def cleanup():
 @pytest.fixture
 def fake_enqueue(monkeypatch):
     monkeypatch.setattr(
-        documents_router, "enqueue_process", lambda doc_id: f"task-{doc_id}"
+        documents_router, "enqueue_process", lambda doc_id, user_id: f"task-{doc_id}"
     )
 
 
@@ -56,7 +57,14 @@ class FakeResult:
         self.result = result
 
 
+def token_for_current_user(client, raw_task_id="abc"):
+    me = client.get("/auth/me")
+    assert me.status_code == 200
+    return make_task_token(raw_task_id, me.json()["id"])
+
+
 def test_task_status_success(client, monkeypatch):
+    token = token_for_current_user(client)
     monkeypatch.setattr(
         documents_router,
         "AsyncResult",
@@ -64,33 +72,36 @@ def test_task_status_success(client, monkeypatch):
             "SUCCESS", {"doc_id": 7, "chunks": 2, "dim": 512}
         ),
     )
-    r = client.get("/tasks/abc")
+    r = client.get(f"/tasks/{token}")
     assert r.status_code == 200
     data = r.json()
-    assert data["task_id"] == "abc"
+    assert data["task_id"] == token
     assert data["state"] == "SUCCESS"
     assert data["result"] == {"doc_id": 7, "chunks": 2, "dim": 512}
 
 
 def test_task_status_failure_hides_exception(client, monkeypatch):
+    token = token_for_current_user(client)
     monkeypatch.setattr(
         documents_router,
         "AsyncResult",
         lambda task_id, app=None: FakeResult("FAILURE", RuntimeError("SECRET")),
     )
-    r = client.get("/tasks/abc")
+    r = client.get(f"/tasks/{token}")
     assert r.status_code == 200
     assert r.json()["state"] == "FAILURE"
     assert r.json()["result"] is None
 
 
 def test_task_status_pending(client, monkeypatch):
+    token = token_for_current_user(client)
     monkeypatch.setattr(
         documents_router,
         "AsyncResult",
         lambda task_id, app=None: FakeResult("PENDING"),
     )
-    r = client.get("/tasks/abc")
+    r = client.get(f"/tasks/{token}")
     assert r.status_code == 200
+    assert r.json()["task_id"] == token
     assert r.json()["state"] == "PENDING"
     assert r.json()["result"] is None

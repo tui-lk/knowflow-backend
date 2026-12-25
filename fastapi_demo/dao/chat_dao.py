@@ -2,13 +2,13 @@ from db import get_connection
 
 
 
-def create_session(title=None):
+def create_session(owner_id, title=None):
     conn=get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO sessions (title)" 
-                "VALUES (%s)",(title,)
+                "INSERT INTO sessions (owner_id, title)" 
+                "VALUES (%s, %s)",(owner_id, title)
             )
             new_id=cur.lastrowid
         conn.commit()
@@ -17,12 +17,12 @@ def create_session(title=None):
         conn.close()
 
 
-def get_session(session_id):
+def get_session(session_id, owner_id):
     conn=get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM sessions WHERE id = %s",(session_id,)
+                "SELECT * FROM sessions WHERE id = %s AND owner_id = %s",(session_id, owner_id)
             )
             result=cur.fetchone()
             return result

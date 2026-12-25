@@ -8,7 +8,7 @@
 - **检索链路**：MySQL FULLTEXT ngram 关键词检索 + 向量检索 → RRF 融合 → `bge-reranker-base` 精排。
 - **RAG 问答**：检索片段编号后注入 Prompt，限制模型只依据资料作答并返回引用来源；无资料时不调用模型。
 - **多轮对话**：`sessions` / `messages` 持久化会话历史，按 token 粗估截断上下文。
-- **认证与访问控制**：注册/登录、JWT、Bearer 鉴权、统一四段式错误响应（`ok / code / msg / errors`）。
+- **认证与访问控制**：注册/登录、JWT、Bearer 鉴权；文档与会话均有 `owner_id`，按用户隔离，跨用户访问统一返回 404；统一四段式错误响应（`ok / code / msg / errors`）。
 - **性能与异步**：Redis 限流（`/rag/ask` 每用户每分钟 10 次）与 RAG 答案缓存（5 分钟 TTL）；Celery 异步处理切片、向量化和 PDF 任务。
 - **交付方式**：Docker Compose（app / worker / MySQL / Redis）、Web 演示页 `/ui/`、pytest 测试套件。
 
@@ -37,20 +37,20 @@
 fastapi_demo/
 ├── app.py                  # FastAPI 入口，注册中间件、异常处理器、8 个 router 与 /ui 静态页
 ├── celery_app.py           # Celery 应用：Redis broker/backend + 任务注册
-├── tasks.py                # process_document 任务 + enqueue_process
+├── tasks.py                # process_document 任务 + 绑定所有者的签名 task token
 ├── db.py                   # 数据库连接入口（autocommit=False + DictCursor）
 ├── core/                   # 配置、错误响应、异常处理器、日志中间件
 ├── models/                 # Pydantic 请求/响应模型
 ├── services/               # 文档、切片、向量化、混合检索、rerank、RAG、会话、token 工具
 ├── dao/                    # documents / chunks / sessions / messages 的参数化 SQL
 ├── routers/                # auth、documents、search、rag、chat、ask 等路由
-├── tests/                  # 61 个 pytest 用例（函数级 + 接口级 + 服务级）
+├── tests/                  # 68 个 pytest 用例（函数级 + 接口级 + 服务级 + 归属隔离）
 ├── static/                 # /ui 演示页（登录、上传、任务轮询、检索、RAG）
 ├── v25_verify_hybrid.py    # 混合检索验收脚本
 ├── v26_verify_rerank.py    # reranker 验收脚本
 ├── verify_common.py        # 验收脚本共用：注册/登录临时用户
 └── requirements.txt        # 运行与测试依赖
-sql/                        # MySQL 建表 DDL
+sql/                        # MySQL 建表 DDL（00_users → 01_documents → 02_sessions_messages → 03_chunks）
 Dockerfile                  # 应用镜像
 docker-compose.yml          # app + worker + MySQL + Redis
 .env.example                # 环境变量模板
@@ -92,6 +92,7 @@ docker compose ps
 
 - 应用：<http://127.0.0.1:8000/docs>，Web 演示页：<http://127.0.0.1:8000/ui/>
 - MySQL 映射到宿主机 `3307`；首次启动通过 `docker-entrypoint-initdb.d` 自动执行 `sql/`.
+- `00_users.sql` 先建用户表，`01_documents.sql` / `02_sessions_messages.sql` 再建立归属外键。
 - 模型缓存在 `hf_cache` 卷；`docker compose down -v` 会同时删除数据库与缓存卷。
 
 ## 接口
@@ -103,15 +104,15 @@ docker compose ps
 | POST | `/auth/login` | 200 | 登录，返回 JWT `access_token` |
 | GET | `/auth/me` | 200 | 当前登录用户 |
 | POST | `/ask` | 200 | 调用 DeepSeek 完成问答（需登录） |
-| POST | `/documents` | 201 | 上传文本并入库；重复内容返回 409 |
+| POST | `/documents` | 201 | 上传文本并入库；同一用户重复内容返回 409 |
 | POST | `/documents/pdf` | 202 | 上传 PDF（≤20MB）→ 解析 → 入库 → 入队切片 + 向量化 |
 | POST | `/documents/{id}/process` | 202 | 重新入队切片 + 向量化 |
-| GET | `/tasks/{task_id}` | 200 | 查询任务状态：`PENDING / STARTED / SUCCESS / FAILURE` |
+| GET | `/tasks/{task_id}` | 200 | 查询任务状态：`PENDING / STARTED / SUCCESS / FAILURE`；仅接受绑定当前用户的签名 task token |
 | POST | `/documents/{id}/chunks` | 200 | 同步切片并落库（幂等） |
 | POST | `/documents/{id}/embeddings` | 200 | 生成并写回 512 维归一化向量 |
-| POST | `/search` | 200 | 混合检索：关键词 + 向量 → RRF → reranker → top_k |
-| POST | `/rag/ask` | 200 | 基于资料作答，返回 `answer` 与 `sources`；命中缓存时 `cached: true` |
-| POST | `/chat` | 200 | 多轮对话；`session_id` 续接会话，不传则新建 |
+| POST | `/search` | 200 | 混合检索：关键词 + 向量 → RRF → reranker → top_k；仅检索当前用户的文档 |
+| POST | `/rag/ask` | 200 | 基于当前用户的资料作答，返回 `answer` 与 `sources`；缓存键包含用户 id |
+| POST | `/chat` | 200 | 多轮对话；`session_id` 只能续接自己的会话，不传则新建 |
 | GET | `/ui/` | 200 | Web 演示页 |
 
 错误统一返回：
@@ -127,6 +128,16 @@ docker compose ps
 
 常见错误：`401 UNAUTHORIZED`、`403 FORBIDDEN`、`404 NOT_FOUND`、`409 CONFLICT`、`413 PAYLOAD_TOO_LARGE`、`422 VALIDATION_ERROR`、`429 TOO_MANY_REQUESTS`、`500 INTERNAL_ERROR`。
 
+## 数据归属与隔离
+
+- `documents.owner_id` 与 `sessions.owner_id` 外键指向 `users.id`（`ON DELETE CASCADE`）；所有创建接口从 JWT 解析当前用户 id，不接收客户端传入的 owner。
+- 文档的 `process` / `chunks` / `embeddings` 操作及会话续聊都按 `id + owner_id` 查询；B 访问 A 的资源与资源不存在一样返回 **404**，不泄露资源是否存在。
+- 内容去重是 `(owner_id, content_hash)` 唯一：不同用户可以上传相同正文，互不冲突，也拿不到对方文档 id。
+- 向量检索与关键词检索的 SQL 都通过 `documents.owner_id` 过滤；RAG 的检索和 Redis 答案缓存键也包含 owner，B 不会命中或读到 A 的资料。
+- Celery 的 task id 返回为 HMAC 签名 token（绑定 owner）；`GET /tasks/{task_id}` 校验签名与当前用户，旧式裸 task id、篡改或别人的 token 均返回 404。
+
+> **升级提示**：本修改变更了建表结构。新库直接按 `sql/` 顺序初始化即可；如果沿用旧数据卷，必须先备份、为已有 `documents` / `sessions` 回填 `owner_id`，再添加 NOT NULL 与唯一索引；本地演示数据可以直接重建数据库卷。
+
 ## 环境变量
 
 | 名称 | 说明 |
@@ -139,7 +150,7 @@ docker compose ps
 
 ## 测试
 
-- 测试文件位于 `fastapi_demo/tests/`，共 **61 个 pytest 用例**，覆盖认证、文档/切片/向量化接口、PDF 与异步任务、混合检索与 RRF、reranker、RAG、会话与错误处理。
+- 测试文件位于 `fastapi_demo/tests/`，共 **68 个 pytest 用例**，覆盖认证、文档/切片/向量化接口、PDF 与异步任务、混合检索与 RRF、reranker、RAG、会话与错误处理，以及跨用户归属隔离（文档/会话/task token/检索缓存）。
 - 另有 `v25_verify_hybrid.py`、`v26_verify_rerank.py` 两个端到端验收脚本，用于验证混合检索和 reranker 排序结果。
 
 ## 版本记录

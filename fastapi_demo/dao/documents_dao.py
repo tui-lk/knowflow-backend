@@ -6,13 +6,13 @@ class DocumentExistsError(Exception):
     """同一份正文已经存在(content_hash 重复)。"""
 
 
-def insert_document(title, content, content_hash, source=None, file_type=None, status="uploaded"):
+def insert_document(owner_id, title, content, content_hash, source=None, file_type=None, status="uploaded"):
     conn=get_connection()
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO documents (title, content, content_hash, source, file_type, status)" 
-                "VALUES (%s, %s, %s, %s, %s, %s)", (title, content, content_hash, source, file_type, status),
+                "INSERT INTO documents (owner_id, title, content, content_hash, source, file_type, status)" 
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)", (owner_id, title, content, content_hash, source, file_type, status),
             )
             new_id=cur.lastrowid
         conn.commit()
@@ -38,11 +38,29 @@ def find_by_id(doc_id):
     finally:
         conn.close()
 
-def find_by_hash(content_hash):
+
+def find_by_id_for_owner(doc_id, owner_id):
+    """只返回属于当前用户的文档；别人的文档与不存在等价。"""
     conn = get_connection()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT * FROM documents WHERE content_hash = %s", (content_hash,))
+            cur.execute(
+                "SELECT * FROM documents WHERE id = %s AND owner_id = %s",
+                (doc_id, owner_id),
+            )
+            return cur.fetchone()
+    finally:
+        conn.close()
+
+
+def find_by_hash(owner_id, content_hash):
+    conn = get_connection()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT * FROM documents WHERE owner_id = %s AND content_hash = %s",
+                (owner_id, content_hash),
+            )
             return cur.fetchone()
     finally:
         conn.close()

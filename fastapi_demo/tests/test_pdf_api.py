@@ -20,7 +20,7 @@ def cleanup():
 def fake_enqueue(monkeypatch):
     """测试不连 Redis，enqueue 直接返回假 task_id。"""
     monkeypatch.setattr(
-        documents_router, "enqueue_process", lambda doc_id: f"task-{doc_id}"
+        documents_router, "enqueue_process", lambda doc_id, user_id: f"task-{doc_id}"
     )
 
 

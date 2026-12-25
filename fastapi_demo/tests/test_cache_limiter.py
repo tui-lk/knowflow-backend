@@ -64,10 +64,33 @@ def test_rag_answer_uses_cache(monkeypatch):
     monkeypatch.setattr(rag_service, "cache_get", lambda key: store.get(key))
     monkeypatch.setattr(rag_service, "cache_set", lambda key, value, ttl: store.__setitem__(key, value))
 
-    first = asyncio.run(rag_service.rag_answer("问题"))
-    second = asyncio.run(rag_service.rag_answer("问题"))
+    first = asyncio.run(rag_service.rag_answer("问题", owner_id=1))
+    second = asyncio.run(rag_service.rag_answer("问题", owner_id=1))
 
     assert calls["n"] == 1
     assert first["cached"] is False
     assert second["cached"] is True
     assert second["answer"] == first["answer"]
+
+
+def test_rag_answer_cache_is_isolated_between_users(monkeypatch):
+    hits = [{"doc_id": 1, "idx": 0, "score": 0.9, "content": "资料"}]
+    calls = {"n": 0}
+
+    async def fake_chat(messages):
+        calls["n"] += 1
+        return "答案 [1]"
+
+    monkeypatch.setattr(rag_service, "search", lambda *a, **k: hits)
+    monkeypatch.setattr(rag_service, "ask_chat", fake_chat)
+
+    store = {}
+    monkeypatch.setattr(rag_service, "cache_get", lambda key: store.get(key))
+    monkeypatch.setattr(rag_service, "cache_set", lambda key, value, ttl: store.__setitem__(key, value))
+
+    first = asyncio.run(rag_service.rag_answer("问题", owner_id=1))
+    other = asyncio.run(rag_service.rag_answer("问题", owner_id=2))
+
+    assert first["cached"] is False
+    assert other["cached"] is False
+    assert calls["n"] == 2

@@ -29,13 +29,13 @@ def build_messages(question, hits):
     ]
 
 
-def cache_key(question, top_k):
-    digest = hashlib.sha256(f"{top_k}:{question}".encode()).hexdigest()
+def cache_key(question, top_k, owner_id):
+    digest = hashlib.sha256(f"{owner_id}:{top_k}:{question}".encode()).hexdigest()
     return f"rag:answer:{digest}"
 
 
-async def rag_answer(question, top_k=3):
-    key = cache_key(question, top_k)
+async def rag_answer(question, top_k=3, *, owner_id):
+    key = cache_key(question, top_k, owner_id)
 
     cached = await run_in_threadpool(cache_get, key)
     if cached:
@@ -43,7 +43,7 @@ async def rag_answer(question, top_k=3):
         data["cached"] = True
         return data
 
-    hits = await run_in_threadpool(search, question, top_k)
+    hits = await run_in_threadpool(search, question, top_k, owner_id=owner_id)
 
     if not hits:
         return {"answer": EMPTY_ANSWER, "sources": [], "cached": False}

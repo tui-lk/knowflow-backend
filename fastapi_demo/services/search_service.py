@@ -10,9 +10,9 @@ RRF_K = 60
 CANDIDATE_K = 20
 
 
-def vector_search(question, top_k):
+def vector_search(question, top_k, owner_id):
     """向量路：问题 -> 向量 -> 与所有已向量化片段算余弦 -> TopK。"""
-    rows = list_with_embeddings()
+    rows = list_with_embeddings(owner_id)
     if not rows:
         return []
 
@@ -35,7 +35,7 @@ def vector_search(question, top_k):
     ]
 
 
-def keyword_hits(question, top_k):
+def keyword_hits(question, top_k, owner_id):
     """关键词路：把 DAO 的行转成和向量路一样的命中结构。"""
     return [
         {
@@ -44,7 +44,7 @@ def keyword_hits(question, top_k):
             "content": row["content"],
             "score": float(row["score"]),
         }
-        for row in keyword_search(question, top_k)
+        for row in keyword_search(question, owner_id, top_k)
     ]
 
 
@@ -65,10 +65,10 @@ def rrf_fuse(ranked_lists, k=RRF_K, top_k=3):
     ]
 
 
-def search(question, top_k=3):
+def search(question, top_k=3, *, owner_id):
     """混合检索：两路候选 -> RRF 选 20 条 -> reranker 重排 -> top_k。"""
     candidates = max(top_k, CANDIDATE_K)
-    vector_hits = vector_search(question, candidates)
-    keyword_results = keyword_hits(question, candidates)
+    vector_hits = vector_search(question, candidates, owner_id)
+    keyword_results = keyword_hits(question, candidates, owner_id)
     fused = rrf_fuse([vector_hits, keyword_results], RRF_K, candidates)
     return rerank(question, fused, top_k)

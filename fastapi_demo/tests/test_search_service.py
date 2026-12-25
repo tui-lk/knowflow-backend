@@ -31,12 +31,14 @@ def test_search_fetches_twenty_candidates_and_reranks(monkeypatch):
     calls = {}
     rerank_calls = {}
 
-    def fake_vector(question, top_k):
+    def fake_vector(question, top_k, owner_id):
         calls["vector"] = top_k
+        calls["owner"] = owner_id
         return [make_hit(1)]
 
-    def fake_keyword(question, top_k):
+    def fake_keyword(question, top_k, owner_id):
         calls["keyword"] = top_k
+        calls["owner"] = owner_id
         return [make_hit(2)]
 
     def fake_rerank(question, hits, top_k=None):
@@ -49,8 +51,8 @@ def test_search_fetches_twenty_candidates_and_reranks(monkeypatch):
     monkeypatch.setattr(search_service, "keyword_hits", fake_keyword)
     monkeypatch.setattr(search_service, "rerank", fake_rerank)
 
-    result = search_service.search("问题", top_k=1)
-    assert calls == {"vector": 20, "keyword": 20}
+    result = search_service.search("问题", top_k=1, owner_id=7)
+    assert calls == {"vector": 20, "keyword": 20, "owner": 7}
     assert rerank_calls == {
         "question": "问题",
         "doc_ids": [1, 2],

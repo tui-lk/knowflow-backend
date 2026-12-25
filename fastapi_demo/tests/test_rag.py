@@ -17,7 +17,7 @@ def test_build_messages_labels_sources():
 
 def test_no_context_skips_model(monkeypatch):
     monkeypatch.setattr(rag_service, "search", lambda *a, **k: [])
-    result = asyncio.run(rag_service.rag_answer("随便问问"))
+    result = asyncio.run(rag_service.rag_answer("随便问问", owner_id=1))
     assert result["answer"] == rag_service.EMPTY_ANSWER
     assert result["sources"] == []
 
@@ -31,7 +31,7 @@ def test_answer_carries_sources(monkeypatch):
     monkeypatch.setattr(rag_service, "search", lambda *a, **k: hits)
     monkeypatch.setattr(rag_service, "ask_chat", fake_chat)
 
-    result = asyncio.run(rag_service.rag_answer("问题"))
+    result = asyncio.run(rag_service.rag_answer("问题", owner_id=1))
     assert result["answer"] == "固定答案 [1]"
     assert len(result["sources"]) == 1
     assert result["sources"][0]["doc_id"] == 7

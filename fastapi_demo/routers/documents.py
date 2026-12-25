@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from celery_app import celery_app
-from core.deps import get_current_user
+from core.deps import get_current_user_id
 from models.document import (
     ChunkOut,
     DocumentIn,
@@ -22,7 +22,7 @@ from services.documents_service import (
 )
 from services.embedding_service import embed_document
 from services.pdf_service import PdfParseError, extract_text
-from tasks import enqueue_process
+from tasks import enqueue_process, parse_task_token
 
 router = APIRouter()
 
@@ -30,9 +30,9 @@ MAX_PDF_BYTES = 20 * 1024 * 1024
 
 
 @router.post("/documents", response_model=DocumentOut, status_code=201)
-def upload_document(data: DocumentIn, username: str = Depends(get_current_user)):
+def upload_document(data: DocumentIn, user_id: int = Depends(get_current_user_id)):
     try:
-        return create_document(data.title, data.content, data.source, data.file_type)
+        return create_document(user_id, data.title, data.content, data.source, data.file_type)
     except DocumentDuplicateError as e:
         raise HTTPException(status_code=409, detail=f"文档已存在，id={e.existing_id}")
 
@@ -42,7 +42,7 @@ async def upload_pdf(
     file: UploadFile = File(...),
     title: str | None = Form(default=None, max_length=200),
     source: str | None = Form(default=None, max_length=500),
-    username: str = Depends(get_current_user),
+    user_id: int = Depends(get_current_user_id),
 ):
     data = await file.read()
     if not data:
@@ -63,23 +63,23 @@ async def upload_pdf(
         final_source = final_source[:500]
 
     try:
-        doc = create_document(final_title, content, final_source, "pdf")
+        doc = create_document(user_id, final_title, content, final_source, "pdf")
     except DocumentDuplicateError as exc:
         raise HTTPException(status_code=409, detail=f"文档已存在，id={exc.existing_id}")
 
-    task_id = await run_in_threadpool(enqueue_process, doc["id"])
+    task_id = await run_in_threadpool(enqueue_process, doc["id"], user_id)
     return {"doc_id": doc["id"], "task_id": task_id, "status": "queued"}
 
 
 @router.post("/documents/{doc_id}/process", response_model=TaskOut, status_code=202)
 async def process_document_endpoint(
-    doc_id: int, username: str = Depends(get_current_user)
+    doc_id: int, user_id: int = Depends(get_current_user_id)
 ):
-    doc = await run_in_threadpool(get_document, doc_id)
+    doc = await run_in_threadpool(get_document, doc_id, user_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="文档不存在")
 
-    task_id = await run_in_threadpool(enqueue_process, doc_id)
+    task_id = await run_in_threadpool(enqueue_process, doc_id, user_id)
     return {"doc_id": doc_id, "task_id": task_id, "status": "queued"}
 
 
@@ -93,12 +93,20 @@ def _task_status(task_id):
 
 
 @router.get("/tasks/{task_id}", response_model=TaskStatusOut)
-def get_task_status(task_id: str, username: str = Depends(get_current_user)):
-    return _task_status(task_id)
+def get_task_status(task_id: str, user_id: int = Depends(get_current_user_id)):
+    raw_task_id = parse_task_token(task_id, user_id)
+    if raw_task_id is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    payload = _task_status(raw_task_id)
+    payload["task_id"] = task_id
+    return payload
 
 
 @router.post("/documents/{doc_id}/chunks", response_model=ChunkOut)
-async def chunk_document_endpoint(doc_id: int, username: str = Depends(get_current_user)):
+async def chunk_document_endpoint(doc_id: int, user_id: int = Depends(get_current_user_id)):
+    doc = await run_in_threadpool(get_document, doc_id, user_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
     try:
         return await run_in_threadpool(chunk_document, doc_id)
     except DocumentNotFoundError:
@@ -106,7 +114,10 @@ async def chunk_document_endpoint(doc_id: int, username: str = Depends(get_curre
 
 
 @router.post("/documents/{doc_id}/embeddings", response_model=EmbedOut)
-async def embed_document_endpoint(doc_id: int, username: str = Depends(get_current_user)):
+async def embed_document_endpoint(doc_id: int, user_id: int = Depends(get_current_user_id)):
+    doc = await run_in_threadpool(get_document, doc_id, user_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
     try:
         return await run_in_threadpool(embed_document, doc_id)
     except DocumentNotFoundError:

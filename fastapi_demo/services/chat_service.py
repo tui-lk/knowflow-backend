@@ -13,14 +13,14 @@ class QuestionTooLongError(Exception):
     pass
 
 
-async def chat(session_id, question):
+async def chat(session_id, question, owner_id):
     if estimate_tokens(question) > MAX_QUESTION_TOKENS:
         raise QuestionTooLongError(len(question))
 
     if session_id is None:
-        session_id = await run_in_threadpool(create_session)
+        session_id = await run_in_threadpool(create_session, owner_id)
     else:
-        exists = await run_in_threadpool(get_session, session_id)
+        exists = await run_in_threadpool(get_session, session_id, owner_id)
         if exists is None:
             raise SessionNotFoundError(session_id)
 
