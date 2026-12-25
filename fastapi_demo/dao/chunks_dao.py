@@ -53,7 +53,7 @@ def save_embeddings(doc_id, blobs):
         conn.close()
 
 def list_with_embeddings():
-    """取出所有已向量化的片段(全表扫,D17 先这样）。"""
+    """取出所有已向量化的片段（当前数据规模下全表扫描）。"""
     conn = get_connection()
     try:
         with conn.cursor() as cur:

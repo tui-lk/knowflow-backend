@@ -1,4 +1,4 @@
--- D15：文档切片
+-- 文档切片
 -- 前置：库 knowflow、表 documents 已建（见 01_documents.sql）
 -- 用法：mysql -u knowflow -p knowflow < sql/03_chunks.sql
 

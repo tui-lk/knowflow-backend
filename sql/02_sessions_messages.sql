@@ -1,4 +1,4 @@
--- D11：多轮对话会话与消息
+-- 多轮对话会话与消息
 -- 前置：库 knowflow 已建（见 01_documents.sql 注释）
 -- 用法：mysql -u knowflow -p knowflow < sql/02_sessions_messages.sql
 

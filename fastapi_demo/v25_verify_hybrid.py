@@ -1,7 +1,7 @@
 """v2.5 验收：混合检索（向量路 + 关键词路 + RRF）。
 
 两段验收：
-1. D17 的 3 篇文档 + 5 个问题：混合检索 Top1 命中 5/5。
+1. 3 篇文档 + 5 个问题：混合检索 Top1 命中 5/5。
 2. 4 篇文档构造互补样例：问题 ``QX-7742 的报销流程是什么？``
    - 向量路把语义相近的报销文档排前面，巡检文档排不到第一；
    - 关键词路凭编号 ``QX-7742`` 把巡检文档排第一；
@@ -143,7 +143,7 @@ def main():
     client = TestClient(app_module.app, headers={"Authorization": f"Bearer {token}"})
 
     try:
-        # 第一段：D17 的 5 个问题，Top1 必须命中
+        # 第一段：5 个问题，Top1 必须命中
         ids = upload(client, Q_PREFIX, DOCS)
         for question, expected in CASES:
             r = client.post("/search", json={"question": question, "top_k": 3})
