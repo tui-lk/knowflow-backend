@@ -1,5 +1,7 @@
 # KnowFlow
 
+[![CI](https://github.com/tui-lk/knowflow-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/tui-lk/knowflow-backend/actions/workflows/ci.yml)
+
 面向企业知识库的 RAG 问答后端：FastAPI + MySQL + Redis + Celery，支持文档上传与 PDF 解析、混合检索、重排序、带引用来源的问答和多轮会话。
 
 ## 核心能力
@@ -44,7 +46,7 @@ fastapi_demo/
 ├── services/               # 文档、切片、向量化、混合检索、rerank、RAG、会话、token 工具
 ├── dao/                    # documents / chunks / sessions / messages 的参数化 SQL
 ├── routers/                # auth、documents、search、rag、chat、ask 等路由
-├── tests/                  # 68 个 pytest 用例（函数级 + 接口级 + 服务级 + 归属隔离）
+├── tests/                  # 69 个 pytest 用例（函数级 + 接口级 + 服务级 + 归属隔离）
 ├── static/                 # /ui 演示页（登录、上传、任务轮询、检索、RAG）
 ├── v25_verify_hybrid.py    # 混合检索验收脚本
 ├── v26_verify_rerank.py    # reranker 验收脚本
@@ -85,7 +87,7 @@ python -m venv .venv
 ## Docker Compose
 
 ```powershell
-copy .env.example .env    # 填入 DEEPSEEK_API_KEY、DB_PASSWORD、JWT_SECRET 等
+copy .env.example .env    # 必须填入 DB_PASSWORD、DB_ROOT_PASSWORD、JWT_SECRET；DEEPSEEK_API_KEY 可选
 docker compose up -d --build
 docker compose ps
 ```
@@ -93,6 +95,7 @@ docker compose ps
 - 应用：<http://127.0.0.1:8000/docs>，Web 演示页：<http://127.0.0.1:8000/ui/>
 - MySQL 映射到宿主机 `3307`；首次启动通过 `docker-entrypoint-initdb.d` 自动执行 `sql/`.
 - `00_users.sql` 先建用户表，`01_documents.sql` / `02_sessions_messages.sql` 再建立归属外键。
+- `DB_PASSWORD`、`DB_ROOT_PASSWORD`、`JWT_SECRET` 均为必填且没有默认值；缺配置时 Compose 直接报错。`JWT_SECRET` 至少 32 字符，`DB_PASSWORD` 至少 8 字符。
 - 模型缓存在 `hf_cache` 卷；`docker compose down -v` 会同时删除数据库与缓存卷。
 
 ## 接口
@@ -142,16 +145,25 @@ docker compose ps
 
 | 名称 | 说明 |
 |---|---|
-| `DEEPSEEK_API_KEY` | DeepSeek API Key（本地 `.env` 已被 gitignore） |
-| `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | MySQL 连接配置 |
-| `JWT_SECRET` | JWT 签名密钥 |
+| `DEEPSEEK_API_KEY` | 可选；DeepSeek API Key（本地 `.env` 已被 gitignore） |
+| `DB_HOST` / `DB_PORT` | MySQL 地址与端口（默认 `127.0.0.1` / `3306`） |
+| `DB_USER` / `DB_NAME` | **必填**，MySQL 用户与数据库名 |
+| `DB_PASSWORD` | **必填**，至少 8 字符，无默认值 |
+| `DB_ROOT_PASSWORD` | Docker Compose **必填**，MySQL root 密码 |
+| `JWT_SECRET` | **必填**，至少 32 字符，无默认值；缺失或过短时导入配置即失败 |
 | `JWT_EXPIRE_MINUTES` | Token 有效期，默认 120 分钟 |
 | `REDIS_URL` | Redis 连接地址，默认 `redis://127.0.0.1:6379/0` |
 
 ## 测试
 
-- 测试文件位于 `fastapi_demo/tests/`，共 **68 个 pytest 用例**，覆盖认证、文档/切片/向量化接口、PDF 与异步任务、混合检索与 RRF、reranker、RAG、会话与错误处理，以及跨用户归属隔离（文档/会话/task token/检索缓存）。
+- 测试文件位于 `fastapi_demo/tests/`，共 **69 个 pytest 用例**，覆盖认证、文档/切片/向量化接口、PDF 与异步任务、混合检索与 RRF、reranker、RAG、会话与错误处理，以及跨用户归属隔离（文档/会话/task token/检索缓存）和必填密钥配置校验。
 - 另有 `v25_verify_hybrid.py`、`v26_verify_rerank.py` 两个端到端验收脚本，用于验证混合检索和 reranker 排序结果。
+
+## CI
+
+- GitHub Actions 在每次 push 到 `main` 和 pull request 时运行 `.github/workflows/ci.yml`。
+- CI 用 MySQL 8 与 Redis 7 服务容器，按 `sql/00_users.sql` → `03_chunks.sql` 初始化 schema，然后运行 `python -m pytest -q`。
+- CI 中使用的密码、JWT secret 仅用于临时测试数据库；真实环境请使用随机值并放入 `.env`。Hugging Face 模型缓存会在 Actions cache 中复用。
 
 ## 版本记录
 

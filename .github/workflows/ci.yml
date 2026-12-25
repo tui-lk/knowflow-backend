@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: knowflow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password_only
+          MYSQL_DATABASE: knowflow
+          MYSQL_USER: knowflow
+          MYSQL_PASSWORD: ci_knowflow_db_password
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_root_password_only --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3307"
+      DB_USER: knowflow
+      DB_PASSWORD: ci_knowflow_db_password
+      DB_NAME: knowflow
+      JWT_SECRET: ci_only_jwt_signing_secret_at_least_32_chars
+      REDIS_URL: redis://127.0.0.1:6379/0
+      DEEPSEEK_API_KEY: ""
+      HF_ENDPOINT: https://huggingface.co
+      PYTHONIOENCODING: utf-8
+      HF_HUB_DISABLE_SYMLINKS_WARNING: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: fastapi_demo/requirements.txt
+      - name: Cache Hugging Face model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-bge-small-zh-v1.5-${{ runner.os }}
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r fastapi_demo/requirements.txt
+      - name: Initialize MySQL schema
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          import pymysql
+
+          conn = pymysql.connect(
+              host=os.environ["DB_HOST"],
+              port=int(os.environ["DB_PORT"]),
+              user=os.environ["DB_USER"],
+              password=os.environ["DB_PASSWORD"],
+              database=os.environ["DB_NAME"],
+              charset="utf8mb4",
+              autocommit=True,
+          )
+          try:
+              for path in sorted(Path("sql").glob("*.sql")):
+                  with conn.cursor() as cur:
+                      for statement in path.read_text(encoding="utf-8").split(";"):
+                          if statement.strip():
+                              cur.execute(statement)
+                  print("applied", path.name)
+          finally:
+              conn.close()
+          PY
+      - name: Run tests
+        working-directory: fastapi_demo
+        run: python -m pytest -q

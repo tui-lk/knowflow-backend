@@ -3,14 +3,14 @@ services:
     image: mysql:8.0
     container_name: knowflow-db
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-rootpass}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
       MYSQL_DATABASE: knowflow
       MYSQL_USER: ${DB_USER:-knowflow}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     volumes:
       - db_data:/var/lib/mysql
-      # 首次启动自动执行 01~04 建表脚本（按文件名顺序）
+      # 首次启动自动执行 00_users → 01_documents → 02_sessions_messages → 03_chunks
       - ./sql:/docker-entrypoint-initdb.d:ro
     ports:
       - "3307:3306"
@@ -45,10 +45,10 @@ services:
       DB_HOST: db
       DB_PORT: 3306
       DB_USER: ${DB_USER:-knowflow}
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       DB_NAME: knowflow
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
-      JWT_SECRET: ${JWT_SECRET}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       REDIS_URL: redis://redis:6379/0
       HF_ENDPOINT: https://hf-mirror.com
     ports:
@@ -72,7 +72,7 @@ services:
       DB_HOST: db
       DB_PORT: 3306
       DB_USER: ${DB_USER:-knowflow}
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       DB_NAME: knowflow
       REDIS_URL: redis://redis:6379/0
       HF_ENDPOINT: https://hf-mirror.com
